@@ -19,7 +19,7 @@ drop year_id dupid
 replace gov_sales=0 if gov_sales==. & year>2014
 label variable gov_sales "Sales to Government entities (since 2015)"
 
-* Write the final dataset 
-save "$dataout\FirmsPanel_2012_2021_gov_sales.dta",replace
+* Write the final dataset (uncomment for changes)
+//save "$dataout\FirmsPanel_2012_2021_gov_sales.dta",replace
 
 di "Finish!"
