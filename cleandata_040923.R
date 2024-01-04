@@ -50,8 +50,11 @@
  print("OCDS and SRI data clean!")
  print(endtime-starttime)
 
-# Keep all the data including tenders
-ocds_ecu_tenders <- ocds_ecu
+# Keep data for tenders
+ocds_ecu_tenders <- ocds_ecu %>% select(award_id,ocid,release_id,tender_id,
+                    tender_title,tender_description,tender_status,
+                    tender_numberofcompetitors,supplier_id,supplier_name,
+                    buyer_type_id,supplier_type_id,supplier_id2,supplier_type)
 
 # Keep transaction data
 ocds_ecu <- ocds_ecu %>% select(ocid,award_id,release_id,award_date,
@@ -73,6 +76,11 @@ ocds_agg <- ocds_ecu %>%  mutate(year=year(award_date),
   rename(buyer_id = buyer_id2, supplier_id=supplier_id2)
 
 # Save data ----
+# Tender data
+outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/ocds_ecu_tenders"
+save(ocds_ecu_tenders, file=paste0(outpth,".Rdata")) # R format
+write_dta(ocds_ecu_tenders,paste0(outpth,".dta"))   # Stata format
+
 # Transaction data
 outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/ocds_ecu"
 save(ocds_ecu, file = paste0(outpth,".Rdata")) # R format
