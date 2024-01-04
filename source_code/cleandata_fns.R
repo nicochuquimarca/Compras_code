@@ -2,10 +2,12 @@
 # Author: Nicolás Chuquimarca
 # v1: 2023-09-29 Clean the SERCOP data
 # v2: 2023-11-21 Clean SRI registry data
+# v3: 2024-01-04 Get the tenderers data directly from the API
 
 # Function List
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
 # Fn2: clean_sri_file = Clean SRI registry datafile
+# Fn3: api_get_clean = Get and clean the API info to get tenderers
 
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
@@ -139,4 +141,49 @@ clean_sri_file <- function(file_name,wd){
   # 5 Return the clean file
   return(sri_fr)
 }
+
+
+# Fn3: api_get_clean = Get and clean the API info to get tenderers
+api_get_clean <-function(ocid){
+  starttime <- Sys.time() # Start time
+  # 1. Set parameters and call the API
+    # 1.1 Set parameters
+    main_link <- "https://datosabiertos.compraspublicas.gob.ec/PLATAFORMA/api/record?ocid=" # This is constant
+    url <- paste0(main_link,ocid) 
+    # 1.2 Call the API
+    api_d <- fromJSON(url)
+    
+  # 2. Get the data retrieved by the API
+    # 2.1 dataframes
+    api_d_releases         <- api_d$releases
+    api_d_releases_tender  <- api_d_releases$tender
+    api_d_releases_tender_tenderers <- api_d_releases_tender$tenderers
+    api_d_releases_tender_tenderers <- api_d_releases_tender_tenderers[[1]]
+    # 2.2 Constant values (ocid and tender_id)
+    tender_id <- api_d_releases_tender$id
+    ocid_id   <- api_d_releases$ocid
+  
+  # 3. Wrap everything and return a final df
+  fdf <- api_d_releases_tender_tenderers %>%
+        mutate(ocid=ocid_id,tender_id=tender_id) %>%
+        rename(tenderer_id=id, tenderer_name=name) %>% 
+        select(ocid,tender_id,tenderer_id,tenderer_name)
+  
+  # 4. Check that the number of tendereres matches from the input
+  # Pending to programm  
+  
+  
+  # 4. Print a sucess message
+  endtime <- Sys.time()
+  fntime  <- round(endtime-starttime,1)
+  mess <- paste0("Proceso de compra ",ocid," rescatado correctamente del API \n")
+  cat(mess)
+  mess2    <- paste0("Tiempo de ejecución: ",fntime, "segundos \n")
+  cat(mess2)
+  
+  
+  # 5. Return the final dataframe  
+  return(fdf)
+}
+
 

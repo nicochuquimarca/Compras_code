@@ -1,11 +1,20 @@
 # Clean the tenders data #
-# Call packages and set the working directory
-packs <- list("dplyr","tidyr","ggplot2")
+# Packages, wd setup, functions calls, and parallel setup ----
+packs <- list("dplyr","tidyr","jsonlite","foreach","data.table","doSNOW",
+              "parallel","foreign","haven","janitor")
 lapply(packs,library, character.only=T)
+# wd
 global_wd <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador"
 setwd(global_wd)
+# functions
+source(paste0(global_wd,"/Compras_code/source_code/cleandata_fns.R"))
+# parallel setup
+n.cores <- parallel::detectCores() - 1
+my.cluster <- parallel::makeCluster(n.cores, type = "PSOCK")
+registerDoSNOW(my.cluster)
 
-# Open the tenders file
+
+# Open the tenders file ----
 load("data/final/ocds_ecu_tenders.Rdata")
 
 # S1: Prepare the data ----
@@ -30,4 +39,11 @@ simple_tenders <- ocds_ecu_tenders %>%
 complex_tenders <- ocds_ecu_tenders %>%
   filter(tender_numberofcompetitors>1)
 
-# Now connect to the API
+# Now connect to the API ----
+# Parameters for the API
+ocids <- complex_tenders$ocid
+ocids_50 <- ocids[1:50]
+complex_tenders_complete <- foreach(ocid=ocids_50,.packages = c("dplyr","tidyr","jsonlite"),.combine = "rbind") %dopar% {
+  Sys.sleep(3)
+  a <- api_get_clean(ocid)
+}
