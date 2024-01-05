@@ -14,36 +14,43 @@ my.cluster <- parallel::makeCluster(n.cores, type = "PSOCK")
 registerDoSNOW(my.cluster)
 
 
-# Open the tenders file ----
+# Open and prepare the data ----
 load("data/final/ocds_ecu_tenders.Rdata")
+simple_tenders  <- prepare_tender_df(ocds_ecu_tenders,"simple")  # tenders=0,NA,1 
+complex_tenders <- prepare_tender_df(ocds_ecu_tenders,"complex") # tenderers>1
+rm(ocds_ecu_tenders,packs)
+ocids_container <- list()
+vsize <- 50
+ocids_container <- prepare_tender_api(complex_tenders,ocids_container,
+                                      vec_size=vsize)
+# Get tenderers data from the API ----
+out_container <- list()  # output list
+maxiter <- round(nrow(complex_tenders)/vsize,0)+1
 
-# S1: Prepare the data ----
-# S1.0 create three new variables
-ocds_ecu_tenders <- ocds_ecu_tenders %>% 
-  mutate(tenderer_id=NA,tenderer_id2=NA,tenderer_type_id=NA,tenderer_name=NA,
-         tenderer_type=NA,
-         tender_comment=ifelse(is.na(tender_numberofcompetitors),
-                               "Procurement process does not register tenderers",
-                               ifelse(tender_numberofcompetitors==1,
-                               "Procurement process has one tenderer",
-                               ifelse(tender_numberofcompetitors>1,
-                               "Procurement process has more than one tenderer",
-                               "Other"))))
-# S1.1 split the dataset in two, ones with tenderer info and those without
-simple_tenders <- ocds_ecu_tenders %>% 
-  filter(is.na(tender_numberofcompetitors) |tender_numberofcompetitors==1) %>%
-  mutate(tenderer_id=supplier_id,tenderer_id2=supplier_id2,
-         tenderer_type_id=supplier_type_id,tenderer_name=supplier_name,
-         tenderer_type=supplier_type)
-
-complex_tenders <- ocds_ecu_tenders %>%
-  filter(tender_numberofcompetitors>1)
-
-# Now connect to the API ----
-# Parameters for the API
-ocids <- complex_tenders$ocid
-ocids_50 <- ocids[1:50]
-complex_tenders_complete <- foreach(ocid=ocids_50,.packages = c("dplyr","tidyr","jsonlite"),.combine = "rbind") %dopar% {
-  Sys.sleep(3)
-  a <- api_get_clean(ocid)
+# Loop
+for (i in 5:maxiter){    
+ocids_v <- ocids_container[[i]] # Call the bartch
+for_mess <- cat("Currently running the container ", i, " element \n")
+complex_tenders_complete <- foreach(ocid=ocids_v,.packages = c("dplyr","tidyr","jsonlite"),.combine = "rbind") %dopar% {
+  Sys.sleep(2)
+  ocid <- gsub(" ", "%20", ocid) # Replace string when SERCOP made mistake
+  a <- api_get_tender(ocid)
 }
+out_container[[i]] <- complex_tenders_complete
+}
+
+
+# Check for possible errors
+test_ocid         <- "ocds-5wno2w-LICO-GPA-005-2016-30745"
+problematic_ocid  <- "ocds-5wno2w-SIE-GADC- 18989-2015-2616"
+other_ocid        <- "ocds-5wno2w-SIE-GADC-%2018989-2015-2616"
+problematic_ocid2 <- "ocds-5wno2w-SIE-GADC-13396- 2016-2616"
+other_ocid2       <- "ocds-5wno2w-SIE-GADC-13396-%202016-2616"
+corrected_ocid2    <-  gsub(" ", "%20", test_ocid) 
+
+test_ocid == corrected_ocid2
+  
+p_ocid <- api_get_tender(other_ocid2)
+
+# Jorge Paredes tip
+# str_remove(string,pattern)

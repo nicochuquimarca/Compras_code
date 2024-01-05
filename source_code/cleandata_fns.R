@@ -3,11 +3,13 @@
 # v1: 2023-09-29 Clean the SERCOP data
 # v2: 2023-11-21 Clean SRI registry data
 # v3: 2024-01-04 Get the tenderers data directly from the API
+# v4: 2024-01-05 Prepare the tenders data before calling the API
 
 # Function List
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
 # Fn2: clean_sri_file = Clean SRI registry datafile
-# Fn3: api_get_clean = Get and clean the API info to get tenderers
+# Fn3: prepare_tender_df = Prepares tenders dataframe to get the tenderers
+# Fn4: api_get_tender = Get and clean the API info to get tenderers
 
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
@@ -143,8 +145,75 @@ clean_sri_file <- function(file_name,wd){
 }
 
 
-# Fn3: api_get_clean = Get and clean the API info to get tenderers
-api_get_clean <-function(ocid){
+# Fn3: prepare_tender_df = Prepares tenders dataframe to get the tenderers
+prepare_tender_df <- function(df,type){
+  starttime <- Sys.time() # Start time
+  # 0 Test the user introduced the correct string
+  if(type %in% c("simple","complex")){    # True condition
+  # 1 Add new columns common for tenders=NA,0, and tenders>1
+  fdf <- df %>% 
+    mutate(tenderer_id=NA,tenderer_id2=NA,tenderer_type_id=NA,tenderer_name=NA,
+           tenderer_type=NA,
+           tender_comment=ifelse(is.na(tender_numberofcompetitors),
+                                 "Procurement process does not register tenderers",
+                                 ifelse(tender_numberofcompetitors==1,
+                                        "Procurement process has one tenderer",
+                                        ifelse(tender_numberofcompetitors>1,
+                                               "Procurement process has more than one tenderer",
+                                               "Other"))))
+  # 2 Split and format the dataframa with respect to type
+    # Simple tenders
+    if(type == "simple"){
+      fdf <- fdf %>% 
+            filter(is.na(tender_numberofcompetitors) |tender_numberofcompetitors==1) %>%
+            mutate(tenderer_id=supplier_id,tenderer_id2=supplier_id2,
+                   tenderer_type_id=supplier_type_id,tenderer_name=supplier_name,
+                   tenderer_type=supplier_type)
+    }
+    # Complex tenders
+    else{
+      fdf <- fdf %>%
+        filter(tender_numberofcompetitors>1)
+    }
+  
+  # 3 Print the performance message
+  endtime <- Sys.time()
+  fntime  <- round(endtime-starttime,1)
+  mess    <- cat("Tender ",type," clean and ready. Tiempo: ",fntime," segundos \n")
+  mess2    <- cat("Type chosen by user is: ",type,"\n")
+  # 4 Return the final dataframe
+  return(fdf)
+  }
+  
+  # 0 Test the user introduced the correct string
+  else{
+    stop("Error: function only accepts 'simple' or 'complex' type")
+  }
+}
+
+
+# Fn4: prepare_tender_api = Prepare the public procurement data before the api
+prepare_tender_api <- function(df,lista,vec_size=50){
+  starttime <- Sys.time() # Start time
+  # Set the parameters
+  ocids     <- df$ocid
+  ocidsnum  <- nrow(df)
+  maxiter <- round(ocidsnum/vec_size,0)+1
+  # Fill the container list
+  for (i in 1:maxiter) {
+    lista[[i]] <- ocids[(vec_size*(i-1)+1):(vec_size*(i))]
+  }
+  # Print the performance message
+  endtime <- Sys.time()
+  fntime  <- round(endtime-starttime,1)
+  mess    <- cat("Tender information in sizes ",vec_size," correctly partitioned. Time spent: ",fntime,"\n")
+  # Return the list
+  return(lista)
+}
+
+
+# Fn5: api_get_tender = Get and clean the API info to get tenderers
+api_get_tender <-function(ocid){
   starttime <- Sys.time() # Start time
   # 1. Set parameters and call the API
     # 1.1 Set parameters

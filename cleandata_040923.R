@@ -54,7 +54,8 @@
 ocds_ecu_tenders <- ocds_ecu %>% select(award_id,ocid,release_id,tender_id,
                     tender_title,tender_description,tender_status,
                     tender_numberofcompetitors,supplier_id,supplier_name,
-                    buyer_type_id,supplier_type_id,supplier_id2,supplier_type)
+                    buyer_type_id,supplier_type_id,supplier_id2,supplier_type,
+                    file_name,file_published_date)
 
 # Keep transaction data
 ocds_ecu <- ocds_ecu %>% select(ocid,award_id,release_id,award_date,
