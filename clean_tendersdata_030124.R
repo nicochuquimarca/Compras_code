@@ -9,7 +9,8 @@ setwd(global_wd)
 # functions
 source(paste0(global_wd,"/Compras_code/source_code/cleandata_fns.R"))
 # parallel setup
-n.cores <- parallel::detectCores() - 1
+#n.cores <- parallel::detectCores() - 1 # 15 cores
+n.cores <- 5
 my.cluster <- parallel::makeCluster(n.cores, type = "PSOCK")
 registerDoSNOW(my.cluster)
 
@@ -28,29 +29,32 @@ out_container <- list()  # output list
 maxiter <- round(nrow(complex_tenders)/vsize,0)+1
 
 # Loop
-for (i in 5:maxiter){    
-ocids_v <- ocids_container[[i]] # Call the bartch
+first_batch_today <- 31 # Parameter to save the file
+current_batch     <- 31    # Parameter to run the loop and save the file
+for (i in current_batch:maxiter){
+print(i)
+ocids_v <- ocids_container[[i]] # Call the batch
 for_mess <- cat("Currently running the container ", i, " element \n")
 complex_tenders_complete <- foreach(ocid=ocids_v,.packages = c("dplyr","tidyr","jsonlite"),.combine = "rbind") %dopar% {
-  Sys.sleep(2)
+  Sys.sleep(10)
   ocid <- gsub(" ", "%20", ocid) # Replace string when SERCOP made mistake
   a <- api_get_tender(ocid)
 }
-out_container[[i]] <- complex_tenders_complete
+out_container[[(i-first_batch_today+1)]] <- complex_tenders_complete
 }
 
 
-# Check for possible errors
-test_ocid         <- "ocds-5wno2w-LICO-GPA-005-2016-30745"
-problematic_ocid  <- "ocds-5wno2w-SIE-GADC- 18989-2015-2616"
-other_ocid        <- "ocds-5wno2w-SIE-GADC-%2018989-2015-2616"
-problematic_ocid2 <- "ocds-5wno2w-SIE-GADC-13396- 2016-2616"
-other_ocid2       <- "ocds-5wno2w-SIE-GADC-13396-%202016-2616"
-corrected_ocid2    <-  gsub(" ", "%20", test_ocid) 
 
-test_ocid == corrected_ocid2
-  
-p_ocid <- api_get_tender(other_ocid2)
 
-# Jorge Paredes tip
-# str_remove(string,pattern)
+# Collapse and save the already run info ----
+complex_tenderers_df <- do.call(rbind,out_container)
+
+# Save the temporary file in case we needed for later
+outpth <- paste0("C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/tenderers_temp_files/",first_batch_today,"_",current_batch,"_batches")
+save(complex_tenderers_df, file=paste0(outpth,".Rdata")) # R format
+write_dta(complex_tenderers_df,paste0(outpth,".dta"))   # Stata format
+
+
+# Check for possible errors ----
+test_ocid <- "ocds-5wno2w-MCO–GADMCP–006–2015-8098"
+p_ocid <- api_get_tender(test_ocid)
