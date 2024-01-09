@@ -10,7 +10,7 @@ setwd(global_wd)
 source(paste0(global_wd,"/Compras_code/source_code/cleandata_fns.R"))
 # parallel setup
 #n.cores <- parallel::detectCores() - 1 # 15 cores
-n.cores <- 5
+n.cores <- 10
 my.cluster <- parallel::makeCluster(n.cores, type = "PSOCK")
 registerDoSNOW(my.cluster)
 
@@ -29,32 +29,40 @@ out_container <- list()  # output list
 maxiter <- round(nrow(complex_tenders)/vsize,0)+1
 
 # Loop
-first_batch_today <- 31 # Parameter to save the file
-current_batch     <- 31    # Parameter to run the loop and save the file
+first_batch_today <- 880 # Parameter to save the file
+current_batch     <- 880 # Parameter to run the loop and save the file
+
 for (i in current_batch:maxiter){
-print(i)
+Sys.sleep(20)
 ocids_v <- ocids_container[[i]] # Call the batch
 for_mess <- cat("Currently running the container ", i, " element \n")
 complex_tenders_complete <- foreach(ocid=ocids_v,.packages = c("dplyr","tidyr","jsonlite"),.combine = "rbind") %dopar% {
-  Sys.sleep(10)
+  Sys.sleep(15)
   ocid <- gsub(" ", "%20", ocid) # Replace string when SERCOP made mistake
   a <- api_get_tender(ocid)
 }
 out_container[[(i-first_batch_today+1)]] <- complex_tenders_complete
 }
 
-
-
-
 # Collapse and save the already run info ----
 complex_tenderers_df <- do.call(rbind,out_container)
-
 # Save the temporary file in case we needed for later
 outpth <- paste0("C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/tenderers_temp_files/",first_batch_today,"_",current_batch,"_batches")
 save(complex_tenderers_df, file=paste0(outpth,".Rdata")) # R format
-write_dta(complex_tenderers_df,paste0(outpth,".dta"))   # Stata format
+write_dta(complex_tenderers_df,paste0(outpth,".dta"))    # Stata format
+
 
 
 # Check for possible errors ----
-test_ocid <- "ocds-5wno2w-MCO–GADMCP–006–2015-8098"
+test_ocid  <- "ocds-5wno2w-MCO-GADMM-03-2017´-20092"
 p_ocid <- api_get_tender(test_ocid)
+
+
+# Problematic batches:
+problematic_batches     <- c(31,122,141,151,152,153,154,233,234,235,291,292,293,
+                             294,309,312,316,357,606,648,725,733,734,739,809,816,
+                             880)
+num_problematic_batches <- length(problematic_batches)
+problematic_batches_c <- c(rep("502 Bad Gateway",num_problematic_batches))
+problem_batches <- data.frame(batch=problematic_batches,
+                              comment=problematic_batches_c)

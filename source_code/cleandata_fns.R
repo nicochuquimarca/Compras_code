@@ -10,6 +10,7 @@
 # Fn2: clean_sri_file = Clean SRI registry datafile
 # Fn3: prepare_tender_df = Prepares tenders dataframe to get the tenderers
 # Fn4: api_get_tender = Get and clean the API info to get tenderers
+# Fn5: fix_problem_batch = Removes a problematic tender from the batch, and returns a clean list
 
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
@@ -253,6 +254,36 @@ api_get_tender <-function(ocid){
   
   # 5. Return the final dataframe  
   return(fdf)
+}
+
+
+# Fn5: fix_problem_batch = Removes a problematic tender from the batch, and returns a clean list
+fix_problem_batch <- function(df=NULL,container=NULL,batch_number=NULL,failed_ocds=NULL){
+  starttime <- Sys.time() # Start time
+  # 0 Test whether the user introduced all the needed parameters
+  if(is.null(df) | is.null(container) | is.null(batch_number) | is.null(failed_ocds)){
+    stop("Error: The function needs all 4 parameters to be non-NULL")
+  }
+  else{
+    # 1. Select the problematic batch from the problem_container
+    # 1.1 Get the position of the batch in the problem_container
+    batch_pos <- batch_number == df$batch          # Vector of 0 and 1's
+    batch_pos <- which(batch_pos)                  # Get the position where test=1
+    # 1.2 Print guidance messages for the user
+    cat("Currently cleaning batch num: ",batch_number,"\n")
+    cat("Batch position in problem container list: ",batch_pos,"\n")
+    # 1.3 Get the batch and filter
+    pbatch <- container[[batch_pos]]                # Get the batch from the container
+    pbatch <- subset(pbatch, pbatch != failed_ocds) # Delete the problematic ocds
+    # 2. With the batch filtered, put it back in the same position
+    container[[batch_pos]] <- pbatch           
+    # 3 Print the performance message
+    endtime <- Sys.time()
+    fntime  <- round(endtime-starttime,4)
+    mess    <- cat("Batch ",batch_number," clean. Perfomance time: ",fntime,"\n")
+  }
+  # 4. Return the clean container
+  return(container)
 }
 
 
