@@ -1,11 +1,15 @@
-# Clean transaction data 
-#Pending job: Search for an API connection to the tenders per table
+                  # Oil Shocks on private sector companies #
+                   # Open Purchase Portal data cleansing #
+# Objective    : Clean the transactions between the Ecuadorian government and private companies 
+# Author       : Nicolás Chuquimarca, USFQ
+# Date created : 2023-09-04
+# Last date mod: 2024-01-18
+# Pending job  : Get the data from 2012 to 2015 
 
 # S0: Preamble ----
 # S0.1: Package setup
-  (lapply(c("tidyverse","readxl","data.table", "foreach", 
-            "doSNOW", "parallel","foreign","haven",
-            "janitor"), library, character.only = T))
+  (lapply(c("tidyverse","readxl","data.table", "foreach", "doSNOW", "parallel",
+            "foreign","haven","janitor"), library, character.only = T))
 # S0.2: Parallel Setup
   n.cores <- parallel::detectCores() - 1
   my.cluster <- parallel::makeCluster(n.cores, type = "PSOCK")
@@ -37,14 +41,15 @@
     a <- clean_sri_file(f,wd)
   }
   # S1.3 Merge OCDS and SRI data and do some clean
+  # Pending job: Do this correctly
   ocds_ecu_dup <- ocds_ecu %>% select(buyer_id2,buyer_name) %>% 
                   unique() %>% get_dupes(buyer_id2) %>% 
-                  select(-buyer_name)    
-  ocds_ecu <- merge(ocds_ecu,ocds_ecu_dup,by="buyer_id2",all.x=T)
+                  select(-buyer_name) %>% unique()
+  #ocds_ecu <- merge(ocds_ecu,ocds_ecu_dup,by="buyer_id2",all.x=T)
   ocds_ecu <- merge(ocds_ecu,sri_reg,by="buyer_id2",all.x=T)
-  ocds_ecu <- ocds_ecu %>%
-              mutate(buyer_name=ifelse(dupe_count>1,buyer_name2,buyer_name)) %>%
-              select(-c(dupe_count,buyer_name2))
+  #  ocds_ecu <- ocds_ecu %>%
+  #              mutate(buyer_name=ifelse(dupe_count>1,buyer_name2,buyer_name)) %>%
+  #              select(-c(dupe_count,buyer_name2))
  # Performance check
  endtime <- Sys.time()
  print("OCDS and SRI data clean!")

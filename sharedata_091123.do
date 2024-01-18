@@ -1,4 +1,5 @@
 * Share the dataframe with the proper labels
+* Use the corrected dta file (2024-01-16)
 clear all
 set more off
 

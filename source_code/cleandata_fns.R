@@ -1,9 +1,11 @@
-# Open Purchase Portal data cleansing functions
-# Author: Nicolás Chuquimarca
-# v1: 2023-09-29 Clean the SERCOP data
-# v2: 2023-11-21 Clean SRI registry data
-# v3: 2024-01-04 Get the tenderers data directly from the API
-# v4: 2024-01-05 Prepare the tenders data before calling the API
+                # Oil Shocks on private sector companies #
+             # Open Purchase Portal data cleansing functions #
+# Objective: Build the functions for the data cleansing procedure 
+# Author  : Nicolás Chuquimarca
+# version1: 2023-09-29 Clean the SERCOP data
+# version2: 2023-11-21 Clean SRI registry data
+# version3: 2024-01-04 Get the tenderers data directly from the API
+# version4: 2024-01-05 Prepare the tenders data before calling the API
 
 # Function List
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format

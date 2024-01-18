@@ -29,8 +29,8 @@ out_container <- list()  # output list
 maxiter <- round(nrow(complex_tenders)/vsize,0)+1
 
 # Loop
-first_batch_today <- 880 # Parameter to save the file
-current_batch     <- 880 # Parameter to run the loop and save the file
+first_batch_today <- 2888 # Parameter to save the file
+current_batch     <- 2888 # Parameter to run the loop and save the file
 
 for (i in current_batch:maxiter){
 Sys.sleep(20)
@@ -44,6 +44,7 @@ complex_tenders_complete <- foreach(ocid=ocids_v,.packages = c("dplyr","tidyr","
 out_container[[(i-first_batch_today+1)]] <- complex_tenders_complete
 }
 
+
 # Collapse and save the already run info ----
 complex_tenderers_df <- do.call(rbind,out_container)
 # Save the temporary file in case we needed for later
@@ -54,14 +55,19 @@ write_dta(complex_tenderers_df,paste0(outpth,".dta"))    # Stata format
 
 
 # Check for possible errors ----
-test_ocid  <- "ocds-5wno2w-MCO-GADMM-03-2017´-20092"
+test_ocid <-"ocds-5wno2w-SIE−HBO-010-2021-KM-40576"
 p_ocid <- api_get_tender(test_ocid)
+
+
 
 
 # Problematic batches:
 problematic_batches     <- c(31,122,141,151,152,153,154,233,234,235,291,292,293,
                              294,309,312,316,357,606,648,725,733,734,739,809,816,
-                             880)
+                             880,881,1057,1058,1059,1157,1188,1249,1262,1325,
+                             1555,1593,1639,1663,1679,1729,1778,1932,1933,2011,
+                             2015,2177,2496,2500,2501,2502,2506,2507,2527,2872,
+                             2887)
 num_problematic_batches <- length(problematic_batches)
 problematic_batches_c <- c(rep("502 Bad Gateway",num_problematic_batches))
 problem_batches <- data.frame(batch=problematic_batches,
