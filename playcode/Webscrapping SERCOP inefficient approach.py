@@ -142,7 +142,8 @@ def maxiter(num_cases):
   return batches_r
 
 maxi = maxiter(num_cases=8898)
-for i in range(1, 10):
+
+for i in range(1, maxi+1):
   if i == 1:
     # Step on the first iteration
     top_soce_copy(time=mtime)             # step1: go to the top, copy and paste
@@ -163,3 +164,6 @@ for i in range(1, 10):
     chrome_goback(time=mtime) 
     next_page_scroll(time=mtime)
     print("Page " + str(i) + " done!")
+
+    # I reached until the case 4281
+    
