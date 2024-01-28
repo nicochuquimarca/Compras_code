@@ -4,7 +4,7 @@
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2024-01-03
 # Last date mod: 2024-01-18
-# Pending job  : xxxxxxxxxx
+# Pending job  : For the cleaned tenderers, do a check for the number of tenderers
 
 # S0: Preamble ----
 # Packages, wd setup, functions calls, and parallel setup (ps)
@@ -53,8 +53,7 @@ s2_ocids <- merge(complex_tenders,s1_ocids,by = "ocid",all.x = T)
 s2_ocids <- s2_ocids %>% filter(is.na(s1mess)) %>% select(-c(s1mess)) # df ready to continue mining
 # End of S2 ----
 
-
-# S3: Second stage tenderers data mining  ----
+# S3: Second stage tenderers to mine  ----
 # Open the second stage mined data
 s2fpths  <-"data/final/s2_tenderers_temp_files"          # subfolder path
 s2files  <- list.files(path=s2fpths, pattern=".Rdata") # list the temps files names
@@ -75,14 +74,14 @@ s2_tenderers <- s2_tenderers %>% mutate(s1mess="Already mined")
 s3_ocids <- s2_tenderers %>% select(ocid,s1mess) %>% unique()
 s3_ocids <- merge(s2_ocids,s3_ocids,by="ocid",all.x = T)
 s3_ocids <- s3_ocids %>% filter(is.na(s1mess)) %>% select(-c(s1mess))
+# En of S3 ----
 
-
-# Mine the left-overs
+# S4: Mine the tenderers left-overs ----
 ocids_container <- list()
 vsize <- 50
 ocids_container <- prepare_tender_api(s3_ocids,ocids_container,
                                       vec_size=vsize)
-# Get tenderers data from the API ----
+# Get tenderers data from the API
 out_container <- list()  # output list
 maxiter <- round(nrow(s3_ocids)/vsize,0)+1# Loop
 first_batch_today <- 1 # Parameter to save the file
@@ -102,36 +101,40 @@ complex_tenders_complete <- foreach(ocid=ocids_v,
 }
 out_container[[(i-first_batch_today+1)]] <- complex_tenders_complete
 }
-
-# Collapse and save the already run info ----
+# Collapse and save the already run info 
 complex_tenderers_df <- do.call(rbind,out_container)
 # Save the temporary file in case we needed for late
-
 iter_num <- 26
-
-
-# Change the naming pattern to make it consistent with the system time rathern than batches
+# Change the naming pattern to make it consistent with the system time rather than batches
 # since I changed this
 outpth <- paste0("C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/s2_tenderers_temp_files/newprocedure_iter_",iter_num)
 save(complex_tenderers_df, file=paste0(outpth,".Rdata")) # R format
 write_dta(complex_tenderers_df,paste0(outpth,".dta"))    # Stata format
+# End of S4----
 
-
-
-# Check for possible errors ----
-test_ocid <-"ocds-5wno2w-CLC-EEQ-PSA001-2020-3214"
-p_ocid <- api_get_tender(test_ocid)
-
-
-
-
-
-
-# Problematic batches:
-problematic_batches     <- c(1,3,4,6,7)
-
-
-num_problematic_batches <- length(problematic_batches)
-problematic_batches_c <- c(rep("502 Bad Gateway",num_problematic_batches))
-problem_batches <- data.frame(batch=problematic_batches,
-                              comment=problematic_batches_c)
+# S5: Unify the tenderers in stage 1 and 2 and perform a check ----
+# Total data on tenderers
+stenders_total <- rbind(s1_tenderers,s2_tenderers)
+rm(s1_tenderers,s2_tenderers,s1_ocids,s2_ocids,s3_ocids)
+stenders_total <- stenders_total %>% group_by(ocid) %>% # Get the total number od tenderers by ocid
+  mutate(tenderers_num = n_distinct(tenderer_id)) %>% 
+  ungroup()
+stenders_to_m  <- complex_tenders %>% select(ocid,tender_numberofcompetitors) %>% unique()
+stenders_total <- merge(stenders_total,stenders_to_m,by="ocid",all.x = T)
+stenders_total <- stenders_total %>% mutate(num_comp_test=tenderers_num-tender_numberofcompetitors)
+table(stenders_total$num_comp_test) # This validates that the number of competitors from the tenderers data matches with the amount of ids in the downloaded data
+# Put the ids in a proper format
+stenders_total <- stenders_total %>% 
+      mutate(tenderer_type_id=ifelse(substr(tenderer_id,4,6)=="RUC",
+                               substr(tenderer_id,4,6),
+                               substr(tenderer_id,0,2)),
+       tenderer_id2=ifelse(substr(tenderer_id,4,6)=="RUC",
+                           substr(tenderer_id,8,20),
+                           sub(".*-(.*)-.*", "\\1",tenderer_id))) %>%
+  mutate(tenderer_type=ifelse(tenderer_type_id=="ID" & nchar(tenderer_id2)!=13,
+                              "Foreign","Domestic"))
+# Save the total tenderers data
+outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/ocds_ecu_tenderers_total"
+save(stenders_total, file=paste0(outpth,".Rdata")) # R format
+write_dta(stenders_total,paste0(outpth,".dta"))   # Stata format
+# End of S5 ---- 

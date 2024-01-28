@@ -289,3 +289,52 @@ fix_problem_batch <- function(df=NULL,container=NULL,batch_number=NULL,failed_oc
 }
 
 
+# Fn6: separate_ocds_df = Separates the ocds data into simple (tenderers=NA | 1) or complex (tenderers>1)
+separate_ocds_df <- function(df,type,type_complex="one ocid"){
+  starttime <- Sys.time() # Start time
+  fdf <- df
+  # 0 Test the user introduced the correct string
+  if(type %in% c("simple","complex")){    # True condition
+    # 2 Split and format the dataframa with respect to type
+    # Simple tenders
+    if(type == "simple"){
+      fdf <- fdf %>% 
+        filter(is.na(tender_numberofcompetitors) |tender_numberofcompetitors==1)
+    }
+    # Complex tenders
+    if(type=="complex" & type_complex=="one ocid")  {
+      cat("complex, single ocids selected \n")
+      fdf <- fdf %>%
+        filter(tender_numberofcompetitors>1)
+      # In other df, get the duplicated ocids
+      df_m <- fdf %>% get_dupes(ocid) %>% unique() %>% select(award_id) %>% 
+              unique() %>% mutate(ocid_dup="Yes")
+      fdf <- merge(fdf,df_m,by="award_id",all.x=T)
+      # Return only the ocids that are not duplicated
+      fdf <- fdf %>% filter(is.na(ocid_dup))
+    }
+    if(type=="complex" & type_complex=="multiple ocid"){
+      cat("complex, multiple ocids selected \n")
+      fdf <- fdf %>%
+        filter(tender_numberofcompetitors>1)
+      # In other df, get the duplicated ocids
+      df_m <- fdf %>% get_dupes(ocid) %>% unique() %>% select(award_id) %>% 
+        unique() %>% mutate(ocid_dup="Yes")
+      fdf <- merge(fdf,df_m,by="award_id",all.x=T)
+      # Return the more than one ocids
+      fdf <- fdf %>% filter(ocid_dup=="Yes")
+    }
+    # 3 Print the performance message
+    endtime <- Sys.time()
+    fntime  <- round(endtime-starttime,1)
+    mess    <- cat("Public procurement processes ",type," clean and ready. Tiempo: ",fntime," segundos \n")
+    mess2    <- cat("Type chosen by user is: ",type,"\n")
+    # 4 Return the final dataframe
+    return(fdf)
+  }
+  
+  # 0 Test the user introduced the correct string
+  else{
+    stop("Error: function only accepts 'simple' or 'complex' type")
+  }
+}

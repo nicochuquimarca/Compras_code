@@ -64,10 +64,11 @@ ocds_ecu_tenders <- ocds_ecu %>% select(award_id,ocid,release_id,tender_id,
 
 # Keep transaction data
 ocds_ecu <- ocds_ecu %>% select(ocid,award_id,release_id,award_date,
-         award_yearmonth,award_amount,tender_description,buyer_id,buyer_id2,
-         buyer_type_id,buyer_name,buyer_ciiu,buyer_econ_activity,procurementMethod,procurementMethodDetails,
-         mainProcurementCategory,supplier_id,supplier_id2, supplier_type_id,
-         supplier_type,supplier_name,category,file_name,file_published_date)
+         award_yearmonth,award_amount,tender_description,tender_numberofcompetitors,
+         buyer_id,buyer_id2,buyer_type_id,buyer_name,buyer_ciiu,buyer_econ_activity,
+         procurementMethod,procurementMethodDetails,mainProcurementCategory,
+         supplier_id,supplier_id2, supplier_type_id,supplier_type,supplier_name,
+         category,file_name,file_published_date)
 # Get rid of special characters
 ocds_ecu <- ocds_ecu %>% mutate(tender_description=gsub(":","",tender_description))
 ocds_ecu$tender_description <- gsub(":", "", ocds_ecu$tender_description)

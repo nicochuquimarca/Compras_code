@@ -8,6 +8,8 @@ cd "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\final"
 
 * Open the data
 use "ocds_ecu.dta", clear
+
+
 * Aggregate the data
 keep if buyer_id2 == "1768153530001"
 
