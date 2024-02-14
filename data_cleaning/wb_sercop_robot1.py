@@ -18,4 +18,4 @@ os.chdir("C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador")
 
 # 1. Call the function and store the data
 fdf = wb_scrap_fns.SERCOP_web_scrap(sdate_input="2013-10-01",edate_input="2013-10-15")
-fdf.to_csv("data\\raw\\sercop_SOCE\\data_2013_10_p1.csv", index=False)
+fdf.to_csv("data\\raw\\sercop_SOCE\\procesos\\data_2013_10_p1.csv", index=False)

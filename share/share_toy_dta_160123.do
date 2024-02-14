@@ -1,6 +1,7 @@
 * Toy dta file for sending to Carlos Uribe
 clear all
 set more off
+set processors 2
 
 cd "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\final"
 global datain  "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\raw\sercop_proveedores"
@@ -26,33 +27,19 @@ save `winners'
 import excel using "$datain\Proveedores.xlsx", ///
 	   sheet("Proveedores") cellrange(A5:O415871) firstrow clear
 clonevar supplier_id2 = Ruc
+clonevar supplier_name = RazónSocial
 merge 1:1 supplier_id2 using `winners',gen(supplier_id2_matched)
 * Data trimming
 keep if supplier_id2_matched == 1   // obs from master only
 keep if Tipodepersona == "Jurídica" // Only companies
 keep if País == "ECUADOR"			// Only from ECUADOR
-
-* Perform a last check to export only companies with a valid RUC.
-gen rucl = char(Ruc)
-
-
-
-
-
-*keep if ocid =="ocds-5wno2w-MCO-GADPC-41-2021-54001"
-
-browse if supplier_id2 == "0990604169001"
+gen rucl = strlen(Ruc)			    // Check the number of characters for each RUC
+keep if rucl == 13
+* Change names to make it comparable
+keep supplier_id2 supplier_name
+* Save
+save "$dataout\rucs_other_years.dta", replace
 
 
 
-
-keep if buyer_name == "HOSPITAL DE ESPECIALIDADES CARLOS ANDRADE MARIN"
-
-
-
-use "tenderers_temp_files\888_889_batches.dta", clear
-
-keep if ocid == "ocds-5wno2w-MCO-GADPC-41-2021-54001"
-
-
-count if buyer_name == "
+restore
