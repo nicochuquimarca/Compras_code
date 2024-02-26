@@ -27,5 +27,5 @@ procesos_df = pd.concat(df_list, ignore_index=True)
 del df_list
 
 # Save the final dataframe as a csv file ()
-# procesos_df.to_csv("C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador\\data\\final\\sercop_12_14\\procesos.csv", index=False)
+#procesos_df.to_csv("C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador\\data\\final\\sercop_12_14\\procesos.csv", index=False)
 

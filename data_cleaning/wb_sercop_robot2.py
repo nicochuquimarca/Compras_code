@@ -18,5 +18,5 @@ os.chdir("C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador")
 
 # 1. Call the function and store the data
 # This script will scrap the 2014 year data
-fdf = wb_scrap_fns.SERCOP_web_scrap(sdate_input="2013-10-16",edate_input="2013-10-31")
-fdf.to_csv("data\\raw\\sercop_SOCE\\procesos\\data_2013_10_p2.csv", index=False)
+fdf = wb_scrap_fns.SERCOP_web_scrap(sdate_input="2012-09-01",edate_input="2012-09-30")
+fdf.to_csv("data\\raw\\sercop_SOCE\\procesos_rcheck\\data_2012_09.csv", index=False)

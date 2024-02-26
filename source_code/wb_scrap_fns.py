@@ -11,8 +11,9 @@
 # Function List
 # Fn1: clean_file      = Cleans a given dataset from the Open Purchase Portal in xlsx format
 # Fn2: get_ocids       = Get the procurement processes that need to be scrapped
-# Fn3: get_captcha_img = Get the captcha image from the SERCOP page
-# Fn4: captcha_by_pass = Get the captcha text using tesseract OCR model
+# Fn3: delete_cropped_captchas(cropped_captchas_path) = Delete previous cropped captchas
+# Fn4: get_captcha_img = Get the captcha image from the SERCOP page
+# Fn5: captcha_by_pass = Get the captcha text using tesseract OCR model
 
 # 0. Packages
 import os, time, winsound, math, pyttsx3, glob, io, cv2
@@ -165,12 +166,31 @@ def get_ocids(procesos_path,descripcion_path):
    
     # 3. Do a left-join and filter to get only the processes that have not been scrapped
     procesos_df = procesos_df.merge(procesos_sc_df, on='Código', how='left') # Left-join
-    procesos_clean_df = procesos_df[procesos_df['Message'].isnull()]         # Filter the processes that have not been scrapped
-    # 4. return the clean data frame
+    procesos_df = procesos_df[procesos_df['Message'].isnull()]         # Filter the processes that have not been scrapped
+    
+    # 4. Do another left-join to delete all the ghosts ocids in the dataframes
+    ghosts_ocids = ["MCBS-SC-0023--2012 ","MCO-EEA--Z-001-2012 "] # List of ghost ocids
+    ghosts_mess  = "Ghost ocids"                                  # Message to be added to the dataframe
+    ghosts_messv = [ghosts_mess] * len(ghosts_ocids)              # Vector of messages
+    ghosts_df    = pd.DataFrame({'Código':ghosts_ocids ,          # Create a dataframe
+                                 'GMessage': ghosts_messv})       # Create a dataframe
+    procesos_df = procesos_df.merge(ghosts_df, on='Código', how='left') # Left-join
+    procesos_clean_df = procesos_df[procesos_df['GMessage'].isnull()] # Filter the processes that have not been scrapped
+
+    # 5. return the clean data frame
     return procesos_clean_df
 
-# Fn3: get_captcha_img = Get the captcha image from the SERCOP page 
+# Fn3: delete_cropped_captchas(cropped_captchas_path) = Delete previous cropped captchas
+def delete_cropped_captchas(cropped_captchas_path):
+    files_to_delete = glob.glob(cropped_captchas_path) # List all files in folder (to be deleted)
+    for file_path in files_to_delete:                  # Delete each file itereatively
+        os.remove(file_path)                           # Remove the file
+    mess = "Previous cropped captchas deleted"         # Return a message
+    return mess
+
+# Fn4: get_captcha_img = Get the captcha image from the SERCOP page 
 def get_captcha_img(driver,wait,captcha_xpath):
+    # Save the whole screen and the captcha
     wait.until(EC.presence_of_all_elements_located((By.XPATH, captcha_xpath)))           # Wait until the captcha is load
     html = driver.page_source                                      # Get the HTML content after JS execution and parse it with BS
     soup = BeautifulSoup(html, "html.parser")                      # Parse the HTML content with BeautifulSoup
@@ -179,7 +199,9 @@ def get_captcha_img(driver,wait,captcha_xpath):
     size = captcha_element.size                                    # Get the size of the element      
     png = driver.get_screenshot_as_png()                           # Make an screenshot of the page
     img = Image.open(io.BytesIO(png))                              # Use PIL to crop the screenshot to the size of the element
-    captcha_img_p = 'C:\\Users\\nicoc\\Downloads\\captcha_new.png' # Path to store the image
+    #captcha_img_p = 'C:\\Users\\nicoc\\Downloads\\captcha_new.png'# Path to store the image (previous path)
+    cp = "C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador\\data\\raw\\sercop_SOCE\\captchas\\current\\captcha_new.png"
+    captcha_img_p = cp                                             # Path to store the image 
     img.save(captcha_img_p)                                        # Save the image
     img2 = Image.open(captcha_img_p)                               # Open the image and crop just the captcha part 
     left = 540                                                     # Left croft coordinates (previous=505)
@@ -188,44 +210,164 @@ def get_captcha_img(driver,wait,captcha_xpath):
     bottom = 790                                                   # Bottom croft coordinates (previous=785)
     img2 = img2.crop((left, top, right, bottom))                   # Crop the image
     c_img_p = 'C:\\Users\\nicoc\\Downloads\\captcha_new_crop.png'  # Path to store the image
-    img2.save(c_img_p) # Image with the captcha saved.             # Save the image
-    mess = "Captcha image saved"                                   # Message
-    return mess
+    cp2 = "C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador\\data\\raw\\sercop_SOCE\\captchas\\current\\captcha_new_crop.png"
+    c_img_p = cp2                                                  # Path to store the image
+    img2.save(c_img_p)                                             # Save the image
+    # Save historic captchas in order to train the model in the future
+    hcaptchas_path = "C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador\\data\\raw\\sercop_SOCE\\captchas\\historic\\*.png"
+    hcaptchas_files = glob.glob(hcaptchas_path)                    # Get the files in the historic directory
+    hcaptchas_last10chars = [file[-10:] for file in hcaptchas_files]              # Get the last 10 characters of the file
+    hcaptchas_files_last_iter  = [file[:+6]  for file in hcaptchas_last10chars]   # Get the first 6 characters of the last 10 characters
+    hcaptchas_files_last_iter = [int(elem) for elem in hcaptchas_files_last_iter] # Convert the elements to integers
+    last_iter = max(hcaptchas_files_last_iter)                     # Get the maximum element
+    current_iter = last_iter + 1                                   # Get the next element
+    current_iter_text = str(current_iter)                          # Convert the element to string
+    clen = len(current_iter_text)                                  # Get the length of the string
+    if clen == 1:                                                  # If the length is 1
+        cp3 = "C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador\\data\\raw\\sercop_SOCE\\captchas\\historic\\captcha_new_crop_00000" + current_iter_text + ".png"
+    if clen == 2:                                                  # If the length is 2                                             
+        cp3 = "C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador\\data\\raw\\sercop_SOCE\\captchas\\historic\\captcha_new_crop_0000" + current_iter_text + ".png"
+    if clen == 3:                                                  # If the length is 3
+        cp3 = "C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador\\data\\raw\\sercop_SOCE\\captchas\\historic\\captcha_new_crop_000" + current_iter_text + ".png"
+    if clen == 4:                                                  # If the length is 4
+        cp3 = "C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador\\data\\raw\\sercop_SOCE\\captchas\\historic\\captcha_new_crop_00" + current_iter_text + ".png"
+    c_img_p2 = cp3                                                 # Path to store the historic image
+    img2.save(c_img_p2)                                            # Save the image
+    # Optimal captcha cropping and slicing
+    cropped_captchas_path = "C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador\\data\\raw\\sercop_SOCE\\captchas\\current\\individually_cropped\\*.png"
+    dprev_caps = delete_cropped_captchas(cropped_captchas_path)    # Delete previous cropped captchas
+    print(dprev_caps)                                              # Inform the user by printing a message                         
+    img3 = cv2.imread(c_img_p)                                     # Open the image
+    img4 = cv2.imread(c_img_p)                                     # Open the image (the one which is going to be actually cropped)
+    img3 = cv2.cvtColor(img3, cv2.COLOR_BGR2GRAY)                  # Change the image to grey scale
+    _, img3 = cv2.threshold(img3, 45, 255, cv2.THRESH_BINARY)      # Make it binary
+    col_sums = np.sum(img3 == 0, axis=0)                           # Get the number of black (0) pixels in each column of the image
+    reversed_col_sums = col_sums[::-1]                             # Reverse col_sums to get the first non-zero value from the right
+    bool_array = reversed_col_sums > 4                             # Create a boolean array where True represents positions with value > 4
+    index = np.argmax(bool_array)                                  # Get the index of the first True value
+    cropped_img = img4[1:45,1:230-index]                           # crop the image discarting the white right side
+    cp4 = "C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador\\data\\raw\\sercop_SOCE\\captchas\\current\\captcha_new_crop2.png"
+    cv2.imwrite(cp4, cropped_img)                                  # Save the image
+    cropped_img_tpixels = 230 - index                              # Get the total number of pixels in the cropped image
+    if cropped_img_tpixels <= 135:                                 # 5 pieces given a pixel range
+       num_pieces = 5                                              # Number of pieces
+    elif cropped_img_tpixels > 135 and cropped_img_tpixels <= 168: # 6 pieces given a pixel range
+         num_pieces = 6                                            # Number of pieces
+    elif cropped_img_tpixels > 168 and cropped_img_tpixels <= 190: # 7 pieces given a pixel range
+         num_pieces = 7                                            # Number of pieces
+    elif cropped_img_tpixels > 190 and cropped_img_tpixels <= 230: # 8 pieces given a pixel range
+         num_pieces = 8                                            # Number of pieces
+    cropp_imgsp= "C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador\\data\\raw\\sercop_SOCE\\captchas\\current\\individually_cropped\\" # Path to store the cropped images
+    if num_pieces==5:                                              # 5 pieces
+       print("Divide captcha in 5 pieces")                         # Print a message to the user
+       p1ub = math.ceil(cropped_img_tpixels/5)                     # Piece 1 upper bound 
+       if 5*p1ub > cropped_img_tpixels:                            # Piece 5 upper bound, when the division is not exact
+          upper_b = cropped_img_tpixels                            # Upper bound for the last piece
+       else:                                                       # Piece 5 upper bound, when the division is exact
+          upper_b = 5*cropped_img_tpixels                          # Upper bound for the last piece
+       cropped_img1 = cropped_img[1:45,1:p1ub]                     # Crop the image discarting the white right side
+       cropped_img2 = cropped_img[1:45,p1ub:2*p1ub]                # Crop the image discarting the white right side
+       cropped_img3 = cropped_img[1:45,2*p1ub:3*p1ub]              # Crop the image discarting the white right side
+       cropped_img4 = cropped_img[1:45,3*p1ub:4*p1ub]              # Crop the image discarting the white right side
+       cropped_img5 = cropped_img[1:45,4*p1ub:upper_b]             # Crop the image discarting the white right side
+       cv2.imwrite(cropp_imgsp+"cropped_img1.png", cropped_img1)   # Save the image1
+       cv2.imwrite(cropp_imgsp+"cropped_img2.png", cropped_img2)   # Save the image2
+       cv2.imwrite(cropp_imgsp+"cropped_img3.png", cropped_img3)   # Save the image3
+       cv2.imwrite(cropp_imgsp+"cropped_img4.png", cropped_img4)   # Save the image4
+       cv2.imwrite(cropp_imgsp+"cropped_img5.png", cropped_img5)   # Save the image5
+    elif num_pieces==6:                                            # 6 pieces
+         print("Divide captcha in 6 pieces")                       # Print a message to the user
+         p1ub = math.ceil(cropped_img_tpixels/6)                   # Piece 1 upper bound 
+         if 6*p1ub > cropped_img_tpixels:                          # Piece 6 upper bound, when the division is not exact
+            upper_b = cropped_img_tpixels                          # Upper bound for the last piece
+         else:                                                     # Piece 6 upper bound, when the division is exact
+            upper_b = 6*cropped_img_tpixels                        # Upper bound for the last piece
+         cropped_img1 = cropped_img[1:45,1:p1ub]                   # Crop the image discarting the white right side
+         cropped_img2 = cropped_img[1:45,p1ub:2*p1ub]              # Crop the image discarting the white right side
+         cropped_img3 = cropped_img[1:45,2*p1ub:3*p1ub]            # Crop the image discarting the white right side
+         cropped_img4 = cropped_img[1:45,3*p1ub:4*p1ub]            # Crop the image discarting the white right side
+         cropped_img5 = cropped_img[1:45,4*p1ub:5*p1ub]            # Crop the image discarting the white right side
+         cropped_img6 = cropped_img[1:45,5*p1ub:upper_b]           # Crop the image discarting the white right side
+         cv2.imwrite(cropp_imgsp+"cropped_img1.png", cropped_img1) # Save the image1
+         cv2.imwrite(cropp_imgsp+"cropped_img2.png", cropped_img2) # Save the image2
+         cv2.imwrite(cropp_imgsp+"cropped_img3.png", cropped_img3) # Save the image3
+         cv2.imwrite(cropp_imgsp+"cropped_img4.png", cropped_img4) # Save the image4
+         cv2.imwrite(cropp_imgsp+"cropped_img5.png", cropped_img5) # Save the image5
+         cv2.imwrite(cropp_imgsp+"cropped_img6.png", cropped_img6) # Save the image6
+    elif num_pieces==7:                                            # 7 pieces
+         print("Divide captcha in 7 pieces")                       # Print a message to the user
+         p1ub = math.ceil(cropped_img_tpixels/7)                   # Piece 1 upper bound 
+         if 7*p1ub > cropped_img_tpixels:                          # Piece 7 upper bound, when the division is not exact
+            upper_b = cropped_img_tpixels                          # Upper bound for the last piece
+         else:                                                     # Piece 7 upper bound, when the division is exact
+            upper_b = 7*cropped_img_tpixels                        # Upper bound for the last piece
+         cropped_img1 = cropped_img[1:45,1:p1ub]                   # Crop the image discarting the white right side
+         cropped_img2 = cropped_img[1:45,p1ub:2*p1ub]              # Crop the image discarting the white right side
+         cropped_img3 = cropped_img[1:45,2*p1ub:3*p1ub]            # Crop the image discarting the white right side
+         cropped_img4 = cropped_img[1:45,3*p1ub:4*p1ub]            # Crop the image discarting the white right side
+         cropped_img5 = cropped_img[1:45,4*p1ub:5*p1ub]            # Crop the image discarting the white right side
+         cropped_img6 = cropped_img[1:45,5*p1ub:6*p1ub]            # Crop the image discarting the white right side
+         cropped_img7 = cropped_img[1:45,6*p1ub:upper_b]           # Crop the image discarting the white right side
+         cv2.imwrite(cropp_imgsp+"cropped_img1.png", cropped_img1) # Save the image1
+         cv2.imwrite(cropp_imgsp+"cropped_img2.png", cropped_img2) # Save the image2
+         cv2.imwrite(cropp_imgsp+"cropped_img3.png", cropped_img3) # Save the image3
+         cv2.imwrite(cropp_imgsp+"cropped_img4.png", cropped_img4) # Save the image4
+         cv2.imwrite(cropp_imgsp+"cropped_img5.png", cropped_img5) # Save the image5
+         cv2.imwrite(cropp_imgsp+"cropped_img6.png", cropped_img6) # Save the image6
+         cv2.imwrite(cropp_imgsp+"cropped_img7.png", cropped_img7) # Save the image6
+    elif num_pieces==8:                                            # 8 pieces    
+         print("Divide captcha in 8 pieces")                       # Print a message to the user
+         p1ub = math.ceil(cropped_img_tpixels/8)                   # Piece 1 upper bound 
+         if 8*p1ub > cropped_img_tpixels:                          # Piece 8 upper bound, when the division is not exact
+            upper_b = cropped_img_tpixels                          # Upper bound for the last piece
+         else:                                                     # Piece 8 upper bound, when the division is exact
+            upper_b = 8*cropped_img_tpixels                        # Upper bound for the last piece
+         cropped_img1 = cropped_img[1:45,1:p1ub]                   # Crop the image discarting the white right side
+         cropped_img2 = cropped_img[1:45,p1ub:2*p1ub]              # Crop the image discarting the white right side
+         cropped_img3 = cropped_img[1:45,2*p1ub:3*p1ub]            # Crop the image discarting the white right side
+         cropped_img4 = cropped_img[1:45,3*p1ub:4*p1ub]            # Crop the image discarting the white right side
+         cropped_img5 = cropped_img[1:45,4*p1ub:5*p1ub]            # Crop the image discarting the white right side
+         cropped_img6 = cropped_img[1:45,5*p1ub:6*p1ub]            # Crop the image discarting the white right side
+         cropped_img7 = cropped_img[1:45,6*p1ub:7*p1ub]            # Crop the image discarting the white right side
+         cropped_img8 = cropped_img[1:45,7*p1ub:upper_b]           # Crop the image discarting the white right side
+         cv2.imwrite(cropp_imgsp+"cropped_img1.png", cropped_img1) # Save the image1
+         cv2.imwrite(cropp_imgsp+"cropped_img2.png", cropped_img2) # Save the image2
+         cv2.imwrite(cropp_imgsp+"cropped_img3.png", cropped_img3) # Save the image3
+         cv2.imwrite(cropp_imgsp+"cropped_img4.png", cropped_img4) # Save the image4
+         cv2.imwrite(cropp_imgsp+"cropped_img5.png", cropped_img5) # Save the image5
+         cv2.imwrite(cropp_imgsp+"cropped_img6.png", cropped_img6) # Save the image6
+         cv2.imwrite(cropp_imgsp+"cropped_img7.png", cropped_img7) # Save the image7
+         cv2.imwrite(cropp_imgsp+"cropped_img8.png", cropped_img8) # Save the image8
+    mess = "Current and historic captcha images saved"             # Message
+    print(mess)
+    return num_pieces
 
-# Fn4: captcha_by_pass = Get the captcha text using tesseract OCR model
-def captcha_by_pass(img_path):
-    img2 = Image.open(img_path)
-    # Crop the captcha image in 8 parts (with equal spacing)
-    for i in range(1, 9):
-        left   = 28.75 *(i-1) 
-        top    = 0
-        right  = 28.75 * i  
-        bottom = 45
-        img_iterated = img2.crop((left, top, right, bottom))
-        img_num = str(i)
-        img_iterated.save('C:\\Users\\nicoc\\Downloads\\captcha_new_crop_p' + img_num + '.png') # Image with the captcha saved.
+# Fn5: captcha_by_pass = Get the captcha text using tesseract OCR model
+def captcha_by_pass(num_pieces):
+    if num_pieces == 5:
+       vsize = 5
+    elif num_pieces == 6:
+         vsize = 6
+    elif num_pieces == 7:
+         vsize = 7
+    elif num_pieces == 8:
+         vsize = 8
     # Create the vector that will store the captcha text
-    captcha_text_v = [None] * 8
+    captcha_text_v = [None] * vsize
     pytesseract.pytesseract.tesseract_cmd = r'C:/Program Files/Tesseract-OCR/tesseract.exe' # Call the OCR engine
     config = r'--oem 3 --psm 10 -l eng -c tessedit_char_whitelist=0123456789abcdefghijklmnopqrstuvwxyz'
     # Preprocess and run OCR on the images
-    for p in range(1, 9):
+    for p in range(1, vsize+1):
         img_num = str(p)
-        img_p_path = 'C:\\Users\\nicoc\\Downloads\\captcha_new_crop_p' + img_num + '.png'
+        img_p_path = 'C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador\\data\\raw\\sercop_SOCE\\captchas\\current\\individually_cropped\\cropped_img'+ img_num +'.png'
         img_p = cv2.imread(img_p_path)   # Open the image
-        # Iterate over each pixel in the image
-        for i in range(img_p.shape[0]):
-            for j in range(img_p.shape[1]):
-                # Check if the red channel value is over 50
-                if img_p[i, j, 2] > 50:
-                # Set the pixel to white
-                   img_p[i, j] = [255, 255, 255]
         img_p = cv2.cvtColor(img_p, cv2.COLOR_BGR2GRAY) # Convert the image to grayscale
-        img_p = cv2.resize(img_p, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC) # Resize the image
-        kernel_dilate = np.ones((3, 3), np.uint8)  # Dilate to delete lines
-        img_p = cv2.dilate(img_p, kernel_dilate, iterations=1)
-        # increase the contrast of the image
-        img_p = cv2.equalizeHist(img_p)
+        _, img_p = cv2.threshold(img_p,70, 255, cv2.THRESH_BINARY) # Make it binary
+        img_p = cv2.resize(img_p, None, fx=10, fy=10, interpolation=cv2.INTER_CUBIC) # Resize the image
+        dkernel = np.ones((3, 3), np.uint8)  # Dilate to delete lines
+        kernel2 = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+        #img_p = cv2.dilate(img_p,dkernel, iterations=7)
+        img_p = cv2.dilate(img_p,kernel2, iterations=1)
         # Put the text in the OCR model
         captcha_text = pytesseract.image_to_string(img_p, config=config)
         captcha_text = captcha_text.replace("\n", "")  # Tune the output

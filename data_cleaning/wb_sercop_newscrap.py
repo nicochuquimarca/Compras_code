@@ -7,8 +7,7 @@
 # 1. This is ready, use the pytesseract tool to get the captchas!! Program this nooow!! 
 
 # 0. Packages and working directory
-import os, time, winsound, math, pyttsx3, glob, requests, io, cv2
-import pandas as pd
+import os, time, winsound, math, pyttsx3, glob, requests, io, cv2, pandas as pd, numpy as np
 from bs4 import BeautifulSoup
 from selenium import webdriver
 from selenium.webdriver.common.by import By
@@ -18,7 +17,6 @@ from selenium.webdriver.common.keys import Keys
 from selenium.common.exceptions import NoSuchElementException      # Use the try & except to handle the selenium exceptions
 from selenium.common.exceptions import TimeoutException            # Use the try & except to handle the selenium exceptions
 from PIL import Image, ImageFilter, ImageOps, ImageEnhance
-import numpy as np
 from pytesseract import image_to_string
 from pytesseract import Output
 import pytesseract
@@ -29,12 +27,11 @@ os.chdir("C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador")
 
 # 1. Global dataframes and parameters
 sleep_time                            = 0.5             # Time to wait for the page to load
-test_iter_num                         = 3               # Number of iterations
 descripcion_global_df                 = pd.DataFrame()  # descripcion global dataframe
 fechas_global_df                      = pd.DataFrame()  # fecha global dataframe
 resumen_invitaciones_global_df        = pd.DataFrame()  # resumen invitaciones global dataframe
 ver_invitaciones_global_df            = pd.DataFrame()  # ver invitaciones global dataframe
-ver_invitaciones_sinversa_global_df   = pd.DataFrame()   # ver invitaciones from subasta inversa dataframe
+ver_invitaciones_sinversa_global_df   = pd.DataFrame()  # ver invitaciones from subasta inversa dataframe
 productos_global_df                   = pd.DataFrame()  # productos global dataframe
 calificacion_global_df                = pd.DataFrame()  # calificacion global dataframe
 award_global_df                       = pd.DataFrame()  # award global dataframe
@@ -240,10 +237,23 @@ def SERCOP_contratacion_directa_web_scrap(driver,wait,ocid):
     fechas_df = pd.DataFrame(fechas_table_data)   # Convert the extracted data into a pandas DataFrame
     fechas_df.columns = ['Fecha','ComentarioFecha']
     # Get the types of dates depeding on the type of procurement process
-    fechas_col1 = ['FechadePublicacion',     'FechaLimitedePreguntas',
+    fechas_df_nrows = fechas_df.shape[0]
+    if fechas_df_nrows == 8:
+       fechas_col1 = ['FechadePublicacion',     'FechaLimitedePreguntas',
                    'FechaLimitedeRespuestas','FechaLimiteEntregaOfertas',
                    'FechaAperturadeOfertas','FechaInicioEvaluacionOferta',
                    'FechaLimiteResultadosFinales','FechaEstimadadeAdjudicacion']
+    if fechas_df_nrows == 10:
+       fechas_col1 = ['FechadePublicacion',
+                     'FechaLimitedePreguntas',
+                     'FechaLimitedeRespuestas',
+                     'FechaLimiteEntregaOfertas',
+                     'FechaAperturadeOfertas',
+                     'FechaLimiteSolicitarConvalidacion',
+                     'FechaLimiteRespuestaConvalidacion',
+                     'FechaInicioEvaluacionOferta',
+                     'FechaLimiteResultadosFinales',
+                     'FechaEstimadadeAdjudicacion']   
     ocid_vector = [ocid] * len(fechas_df)
     fechas_df['TipoFecha'] = fechas_col1
     fechas_df['Codigo'] = ocid_vector
@@ -773,7 +783,16 @@ def SERCOP_licitacion_seguros_web_scrap(driver,wait,ocid):
     fechas_table_data = [[cell.text for cell in row.find_all('td')] for row in soup.find_all('tr')] # Extract the table rows and columns with BeautifulSoup
     fechas_df = pd.DataFrame(fechas_table_data)   # Convert the extracted data into a pandas DataFrame
     fechas_df.columns = ['Fecha','ComentarioFecha']
-    fechas_col1 = ['FechadePublicacion', 
+    fechas_df_nrows = fechas_df.shape[0]
+    if fechas_df_nrows == 6:
+       fechas_col1 = ['FechadePublicacion', 
+               'FechaLimitedePreguntas',
+               'FechaLimitedeRespuestas',
+               'FechaLimitedePropuestas',
+               'FechaAperturadeOfertas',
+               'FechaEstimadaAdjudicacion']
+    if fechas_df_nrows == 8:
+       fechas_col1 = ['FechadePublicacion', 
                'FechaLimitedePreguntas',
                'FechaLimitedeRespuestas',
                'FechaLimitedePropuestas',
@@ -978,17 +997,16 @@ def SERCOP_web_scrap_details(sdate_input,edate_input,ocid,sleep_time=0.5):
 
     # Get the captcha as an image and store it on the donwloads folder
     captcha_xpath = "/html/body/div/div[5]/div/form/table[2]/tbody/tr/td[10]/div/img[2]" # Xpath of the captcha
-    captcha_mess  = wb_scrap_fns.get_captcha_img(driver=driver,wait=wait,captcha_xpath=captcha_xpath)
-    print(captcha_mess)
+    num_pieces  = wb_scrap_fns.get_captcha_img(driver=driver,wait=wait,captcha_xpath=captcha_xpath)
+    print(num_pieces)
     
     # Get the user attention (two beeps) and obligate the user to enter the captcha
     beepfrequency = 550; beepduration  = 350
     winsound.Beep(beepfrequency,beepduration)
     winsound.Beep(beepfrequency,beepduration)
-    #captcha_text = input("Please enter the captcha text: ") # Prior, manual process
-    captcha_img_path = "C:\\Users\\nicoc\\Downloads\\captcha_new_crop.png"
-    captcha_text = wb_scrap_fns.captcha_by_pass(captcha_img_path)
-    print(captcha_text)
+    captcha_text = input("Please enter the captcha text: ") # Prior, manual process
+    #captcha_text = wb_scrap_fns.captcha_by_pass(num_pieces)
+    #print(captcha_text)
 
     # Enter the captcha (use the dynamic user input)
     captcha_xpath = "/html/body/div/div[5]/div/form/table[3]/tbody/tr[1]/td[12]/input"
@@ -1087,9 +1105,10 @@ def SERCOP_web_scrap_details(sdate_input,edate_input,ocid,sleep_time=0.5):
         return out_mess
 
 # Call the function
-for i in range(0,num_iters):
+for i in range(6,num_iters):
   print("Currently the ocid: ", i, " of ", num_iters) # Print a message for the loop
   # Set the parameters
+ # if ocid != "VPN-GADPSDT-06-2012"
   ocid        = ocids[i]          # Public procurement process id
   ocid_fecha  = ocids_fechas[i]   # Public procurement process date 
   sdate_input = ocid_fecha[1:11]  # Start date in the function format
@@ -1100,9 +1119,7 @@ for i in range(0,num_iters):
   # Call the function
   SERCOP_web_scrap_details(sdate_input,edate_input,ocid,sleep_time)
 
-
 # Save the dataframes
-  
 # Procedure to save the dataframes (works for elements between 10 and 99), needs an upgrade when it hits 100
 sc_files = glob.glob(descripcion_path)                            # Get the files in the directory
 sc_files_last6chars = [file[-6:] for file in sc_files]            # Get the last 6 characters of the file
@@ -1137,12 +1154,32 @@ special_descripcion_df = pd.read_csv("data\\raw\\sercop_SOCE\\descripcion\\descr
 ocid_problem = "LI-INIAP-AC-001-12"                                                               # Select the problematic process
 special_descripcion_df = special_descripcion_df[special_descripcion_df['Codigo'] != ocid_problem]  # Remove the problematic process
 special_descripcion_df.to_csv("data\\raw\\sercop_SOCE\\descripcion\\descripcion_iter_"+problematic_iter+".csv", index=False)                          # descripcion global dataframe
-
 print(special_descripcion_df)
 
-# Error found
-ocid_problem  = "LI-INIAP-AC-001-12"
-problem_sdate = "2012-01-31"
-problem_edate = "2012-01-31"
+
+
+
+
+
+# Test the function
+ocid_problem  = "MCBS-INFA-01--2012"
+problem_sdate = "2012-01-27"
+problem_edate = "2012-01-27"
 SERCOP_web_scrap_details(problem_sdate,problem_edate,ocid_problem,sleep_time)
 
+
+
+
+## BLACK LIST OF OCIDS THAT ARE GHOSTS
+ghosts_ocids = ["MCBS-SC-0023--2012 ","MCO-EEA--Z-001-2012 "]   # List of ghost ocids
+ghosts_mess  = "Ghost ocids"                                    # Message to be added to the dataframe
+ghosts_messv =  [ghosts_mess] * len(ghosts_ocids)               # Vector of messages
+ghosts_df = pd.DataFrame({'Código':ghosts_ocids ,               # Create a dataframe
+                          'GMessage': ghosts_messv})            # Create a dataframe
+procesos_clean_df_m = procesos_clean_df.merge(ghosts_df, on='Código', how='left') # Left-join
+procesos_clean_df_m2 = procesos_clean_df_m[procesos_clean_df_m['GMessage'].isnull()] # Filter the processes that have not been scrapped
+
+
+
+filtered_df = procesos_clean_df.loc[procesos_clean_df['Código'] == "MCO-EEA--Z-001-2012 "]
+print(filtered_df)
