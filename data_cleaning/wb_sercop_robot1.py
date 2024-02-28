@@ -17,5 +17,5 @@ from selenium.webdriver.common.keys import Keys
 os.chdir("C:\\Users\\nicoc\\Dropbox\\IDB\\ComprasAbierta-Ecuador")
 
 # 1. Call the function and store the data
-fdf = wb_scrap_fns.SERCOP_web_scrap(sdate_input="2012-08-01",edate_input="2012-08-31")
-fdf.to_csv("data\\raw\\sercop_SOCE\\procesos_rcheck\\data_2012_07.csv", index=False)
+fdf = wb_scrap_fns.SERCOP_web_scrap(sdate_input="2013-04-16",edate_input="2013-04-30")
+fdf.to_csv("data\\raw\\sercop_SOCE\\procesos_rcheck\\data_2013_04_p2.csv", index=False)

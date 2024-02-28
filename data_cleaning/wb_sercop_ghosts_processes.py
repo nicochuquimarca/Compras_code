@@ -41,10 +41,12 @@ procesos_df['Anio'] = procesos_df['AnioMes'].str.slice(0, 4)                 # G
 
 # 4. Save the ocids that are not in the new scrap
 unique_anios = procesos_df['Anio'].unique()                       # Get the unique years
-procesos_df_filtered = procesos_df[(procesos_df['Anio'] =="2012")] # Filter the years that have been scrapped 2 times
+procesos_df_filtered = procesos_df[(procesos_df['Anio'] =="2012") |
+                                   (procesos_df['Anio'] =="2013") |
+                                   (procesos_df['Anio'] =="2014") ] # Filter the years that have been scrapped 2 times
 unique_anios_f = procesos_df_filtered['Anio'].unique()             # Check the filter
 ghosts_df = procesos_df_filtered[['Código']]
-ghosts_path = "C:\\Users\\nicoc\\OneDrive - Universidad San Francisco de Quito\\SERCOP_data_cleaning\\data\\procesos\\ghosts_ocids.csv"
+ghosts_path = "C:\\Users\\nicoc\\OneDrive - Universidad San Francisco de Quito\\SERCOP_data_cleaning\\data\\ghosts_ocids\\ghosts_ocids.csv"
 ghosts_df.to_csv(ghosts_path, index=False) # Save the ocids that are not in the new scrap
 
 # What percentage of the ocids are ghosts?

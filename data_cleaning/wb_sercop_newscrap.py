@@ -474,9 +474,29 @@ def SERCOP_menor_cuantia_web_scrap(driver,wait,ocid):
                 'FechaLimitedePropuestas',
                 'FechaAperturadeOfertas', 
                 'FechaEstimadadeAdjudicacion']
+  if fechas_nrows == 8:
+     fechas_col1 = ['FechadePublicacion', 
+                'FechaLimiteSeleccionProveedor',
+                'FechaLimiteAceptacionProveedor',
+                'FechaLimitedePreguntas',
+                'FechaLimitedeRespuestas',
+                'FechaLimitedePropuestas',
+                'FechaAperturadeOfertas', 
+                'FechaEstimadadeAdjudicacion']
   if fechas_nrows == 9:
      fechas_col1 = ['FechadePublicacion', 
                 'FechaLimiteAceptacionProveedor',
+                'FechaLimitedePreguntas',
+                'FechaLimitedeRespuestas',
+                'FechaLimitedePropuestas',
+                'FechaAperturadeOfertas',
+                'FechaLimiteSolicitarConvalidacion',
+                'FechaLimiteRespuestaConvalidacion', 
+                'FechaEstimadadeAdjudicacion']
+  if fechas_nrows == 10:
+     fechas_col1 = ['FechadePublicacion', 
+                'FechaLimiteAceptacionProveedor',
+                'FechaLimiteSeleccionProveedor',
                 'FechaLimitedePreguntas',
                 'FechaLimitedeRespuestas',
                 'FechaLimitedePropuestas',
@@ -1158,13 +1178,11 @@ print(special_descripcion_df)
 
 
 
-
-
-
 # Test the function
-ocid_problem  = "MCBS-INFA-01--2012"
-problem_sdate = "2012-01-27"
-problem_edate = "2012-01-27"
+ocid_problem  = "MCBS-EPMAPS-038-2014"
+ocid_problem  = "MCBS-CDP-DF-008-2014"
+problem_sdate = "2014-09-30"
+problem_edate = "2014-09-30"
 SERCOP_web_scrap_details(problem_sdate,problem_edate,ocid_problem,sleep_time)
 
 
