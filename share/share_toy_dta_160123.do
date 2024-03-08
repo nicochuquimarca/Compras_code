@@ -37,9 +37,11 @@ gen rucl = strlen(Ruc)			    // Check the number of characters for each RUC
 keep if rucl == 13
 * Change names to make it comparable
 keep supplier_id2 supplier_name
+* Identifier variable
+gen treated0814 = 1
+* Rename RUC variable
+rename supplier_id2 FirmsID
+* Change the string type to match Sara
+format %-29s FirmsID
 * Save
 save "$dataout\rucs_other_years.dta", replace
-
-
-
-restore

@@ -51,7 +51,9 @@ ghosts_df.to_csv(ghosts_path, index=False) # Save the ocids that are not in the 
 
 # What percentage of the ocids are ghosts?
 procesos_sc_df['Anio'] = procesos_sc_df['AnioMes'].str.slice(0, 4)
-procesos_f_years = procesos_sc_df[procesos_sc_df['Anio'] == "2012"]
+procesos_f_years = procesos_sc_df[(procesos_sc_df['Anio'] == "2012") |
+                                  (procesos_sc_df['Anio'] == "2013") |
+                                  (procesos_sc_df['Anio'] == "2014")]
 ghosts_ocids_num = ghosts_df.shape[0]
 total_ocids_num_f = procesos_f_years.shape[0]
 ghosts_p = (ghosts_ocids_num / total_ocids_num_f) * 100
