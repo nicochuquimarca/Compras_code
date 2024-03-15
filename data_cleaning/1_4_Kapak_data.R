@@ -48,16 +48,23 @@ write.csv(adj_sie_fin_ent_rucs,"./data/raw/Kapak/02_adjudicaciones de procesos s
           row.names = F)
 
 # Write the complete database to dta and R formats
-outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/sie1415"
+outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/sie1214"
+save(adj_sie_fin2, file=paste0(outpth,".Rdata")) # R format
+write_dta(adj_sie_fin2,paste0(outpth,".dta"))   # Stata format
+
+
+# 03 Información sobre adjudicaciones de procesos GEN - Publicación
+file_path  <- "./data/raw/Kapak/03_adjudicaciones de procesos pub finalizados.csv"
+adj_pub_fin <- read.csv(file_path,header = T)
+adj_pub_fin2 <- merge(adj_pub_fin,ocds_ecu_rn,by="entidad",all.x = T)
+# Write the complete database to dta and R formats
+outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/pub1214"
 save(adj_sie_fin2, file=paste0(outpth,".Rdata")) # R format
 write_dta(adj_sie_fin2,paste0(outpth,".dta"))   # Stata format
 
 
 
 
-# 03 Información sobre adjudicaciones de procesos GEN - Publicación
-file_path  <- "./data/raw/Kapak/03_adjudicaciones de procesos pub finalizados.csv"
-adj_pub_fin <- read.csv(file_path,header = T)
 
 # 04 Información sobre adjudicaciones de procesos GEN - Empresas Públicas, Mercantiles y Subsidiarias
 file_path  <- "./data/raw/Kapak/04_adjudicaciones de procesos emps finalizados.csv"

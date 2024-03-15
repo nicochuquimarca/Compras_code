@@ -4,7 +4,6 @@
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2023-09-04
 # Last date mod: 2024-01-18
-# Pending job  : Get the data from 2012 to 2015 
 
 # S0: Preamble ----
 # S0.1: Package setup

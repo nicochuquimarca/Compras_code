@@ -2,7 +2,7 @@
 clear all
 set more off
 set processors 2
-
+* 
 cd "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\final"
 global datain  "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\raw\sercop_proveedores"
 global dataout "C:\Users\nicoc\Dropbox\IDB\ShocksPetroleros\data"
