@@ -72,15 +72,6 @@ ocds_ecu <- ocds_ecu %>% select(ocid,award_id,release_id,award_date,
 ocds_ecu <- ocds_ecu %>% mutate(tender_description=gsub(":","",tender_description))
 ocds_ecu$tender_description <- gsub(":", "", ocds_ecu$tender_description)
 
-# Aggregate information ----
-ocds_agg <- ocds_ecu %>%  mutate(year=year(award_date),
-                                 year_month=award_yearmonth) %>% 
-  group_by(year,year_month,buyer_id2,buyer_name,buyer_type_id,buyer_ciiu,
-           buyer_econ_activity,supplier_id2,supplier_name,supplier_type,
-           supplier_type_id) %>%
-  summarise(award_amount=sum(award_amount, na.rm = T)) %>%
-  rename(buyer_id = buyer_id2, supplier_id=supplier_id2)
-
 # Save data ----
 # Tender data
 outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/ocds_ecu_tenders"
@@ -90,9 +81,5 @@ write_dta(ocds_ecu_tenders,paste0(outpth,".dta"))   # Stata format
 # Transaction data
 outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/ocds_ecu"
 save(ocds_ecu, file = paste0(outpth,".Rdata")) # R format
-write_dta(ocds_ecu,paste0(outpth,".dta"))      # Stata format
-# Aggregated data
-outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/ocds_ecu_agg"
-save(ocds_agg, file = paste0(outpth,".Rdata")) # R format
 write_dta(ocds_ecu,paste0(outpth,".dta"))      # Stata format
 # end of file
