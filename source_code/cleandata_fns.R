@@ -6,13 +6,17 @@
 # version2: 2023-11-21 Clean SRI registry data
 # version3: 2024-01-04 Get the tenderers data directly from the API
 # version4: 2024-01-05 Prepare the tenders data before calling the API
+# version5: 2024-03-15 Modify the tenderers function and source the first and second stage mined ocids
 
 # Function List
-# Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
-# Fn2: clean_sri_file = Clean SRI registry datafile
-# Fn3: prepare_tender_df = Prepares tenders dataframe to get the tenderers
-# Fn4: api_get_tender = Get and clean the API info to get tenderers
-# Fn5: fix_problem_batch = Removes a problematic tender from the batch, and returns a clean list
+# Fn1: clean_file = Cleans a given df from the Open Purchase Portal in xlsx format
+# Fn2: clean_sri_file = Clean SRI registry data files
+# Fn3: prepare_tender_df = Prepares tenders df to get the tenderers
+# Fn4: two_stages_mined_ocids = Retrieves the ocids remained to be mined
+# Fn5: prepare_tender_api = Prepare the public procurement data before the api
+# Fn6: api_get_tender = Get and clean the API info to get tenderers
+# Fn7: fix_problem_batch = Removes a problematic tender from the batch, and returns a clean list
+# Fn8: separate_ocds_df = Separates the ocds data into simple (tenderers=NA | 1) or complex (tenderers>1)
 
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
@@ -155,24 +159,19 @@ prepare_tender_df <- function(df,type){
   if(type %in% c("simple","complex")){    # True condition
   # 1 Add new columns common for tenders=NA,0, and tenders>1
   fdf <- df %>% 
-    mutate(tenderer_id=NA,tenderer_id2=NA,tenderer_type_id=NA,tenderer_name=NA,
-           tenderer_type=NA,
-           tender_comment=ifelse(is.na(tender_numberofcompetitors),
+    mutate(tender_comment=ifelse(is.na(tender_numberofcompetitors),
                                  "Procurement process does not register tenderers",
-                                 ifelse(tender_numberofcompetitors==1,
-                                        "Procurement process has one tenderer",
-                                        ifelse(tender_numberofcompetitors>1,
-                                               "Procurement process has more than one tenderer",
-                                               "Other"))))
+                          ifelse(tender_numberofcompetitors==1,
+                                 "Procurement process has one tenderer",
+                          ifelse(tender_numberofcompetitors>1,
+                                 "Procurement process has more than one tenderer",
+                                 "Other"))))
   # 2 Split and format the dataframa with respect to type
     # Simple tenders
     if(type == "simple"){
       fdf <- fdf %>% 
-            filter(is.na(tender_numberofcompetitors) |tender_numberofcompetitors==1) %>%
-            mutate(tenderer_id=supplier_id,tenderer_id2=supplier_id2,
-                   tenderer_type_id=supplier_type_id,tenderer_name=supplier_name,
-                   tenderer_type=supplier_type)
-    }
+            filter(is.na(tender_numberofcompetitors) | tender_numberofcompetitors==1)
+      }
     # Complex tenders
     else{
       fdf <- fdf %>%
@@ -195,7 +194,58 @@ prepare_tender_df <- function(df,type){
 }
 
 
-# Fn4: prepare_tender_api = Prepare the public procurement data before the api
+# Fn4: two_stages_mined_ocids = Retrieves the ocids remained to be mined
+two_stages_mined_ocids <- function(df,s1fpths,s2fpths){
+  starttime <- Sys.time() # Start time
+  # 1. Open all the files from stage 1
+    s1files  <- list.files(path=s1fpths, pattern=".Rdata") # List files names
+    s1_tenderers <- data.frame()                           # Stage 1 df
+    for (i in 1:(length(s1files))){                        # Start the loop
+        s1_file_path <- paste0(s1fpths,"/",s1files[i])     # Get the file path
+        load(s1_file_path)                                 # Load the file
+        s1_tenderers <- rbind(s1_tenderers,                # Append the file 
+                              complex_tenderers_df)        # Append the file
+        rm(complex_tenderers_df)                           # Remove the temp df
+    }                                                      # End the loop
+  # 2. Get procurement processes that require a second stage mining
+    s1_tenderers <- s1_tenderers %>% unique() %>%  # Delete duplicates (due to a bug)
+                    mutate(s1mess="Already mined") # Insert a message
+    s1_ocids <- s1_tenderers %>%                   # Get unique 
+                select(ocid,s1mess) %>% unique()   # ocids and already mined mess
+    s2_ocids <- merge(df,s1_ocids,by="ocid",       # Left join between df (user)
+                      all.x = T)                   # and stage1 mined ocids
+    s2_ocids <- s2_ocids %>%                       # Ocids that are mined in stage 2
+                filter(is.na(s1mess)) %>%          # All that have null message
+                select(-c(s1mess))                 # Get only the ocid id
+  # 3. Open all the files from stage 2
+    s2files  <- list.files(path=s2fpths, pattern=".Rdata") # List files names
+    s2_tenderers <- data.frame()                           # Stage 2 df
+    for (i in 1:(length(s2files))){                        # Start the loop 
+      s2_file_path <- paste0(s2fpths,"/",s2files[i])       # Get the file path
+      load(s2_file_path)                                   # Load the file
+      s2_tenderers <- rbind(s2_tenderers,                  # Append the file
+                            complex_tenderers_df)          # Append the file
+      rm(complex_tenderers_df)                             # Remove the temp df
+    }                                                      # End the loop
+  # 4. Get procurement processes that require a third stage mining
+    s2_tenderers <- s2_tenderers %>%               # Stage 2 processes
+                    mutate(s1mess="Already mined") # Insert a message
+    s3_ocids <- s2_tenderers %>%                   # Get ocids unique
+                select(ocid,s1mess) %>% unique()   # ocids and already mined mess
+    s3_ocids <- merge(s2_ocids,s3_ocids,by="ocid", # Left join between s2_ocids
+                      all.x = T)                   # and stage2 mined processes
+    s3_ocids <- s3_ocids %>%                       # Ocids mined in stage 3
+                filter(is.na(s1mess)) %>%          # All that have null message
+                select(-c(s1mess))                 # Get only the ocid id
+  # User message and fn output
+  endtime <- Sys.time()
+  fntime  <- round(endtime-starttime,1)
+  mess    <- cat("function runs in ",fntime," seconds \n")
+  return(s3_ocids)
+}
+
+
+# Fn5: prepare_tender_api = Prepare the public procurement data before the api
 prepare_tender_api <- function(df,lista,vec_size=50){
   starttime <- Sys.time() # Start time
   # Set the parameters
@@ -215,7 +265,7 @@ prepare_tender_api <- function(df,lista,vec_size=50){
 }
 
 
-# Fn5: api_get_tender = Get and clean the API info to get tenderers
+# Fn6: api_get_tender = Get and clean the API info to get tenderers
 api_get_tender <-function(ocid){
   starttime <- Sys.time() # Start time
   # 1. Set parameters and call the API
@@ -259,7 +309,7 @@ api_get_tender <-function(ocid){
 }
 
 
-# Fn5: fix_problem_batch = Removes a problematic tender from the batch, and returns a clean list
+# Fn7: fix_problem_batch = Removes a problematic tender from the batch, and returns a clean list
 fix_problem_batch <- function(df=NULL,container=NULL,batch_number=NULL,failed_ocds=NULL){
   starttime <- Sys.time() # Start time
   # 0 Test whether the user introduced all the needed parameters
@@ -289,7 +339,7 @@ fix_problem_batch <- function(df=NULL,container=NULL,batch_number=NULL,failed_oc
 }
 
 
-# Fn6: separate_ocds_df = Separates the ocds data into simple (tenderers=NA | 1) or complex (tenderers>1)
+# Fn8: separate_ocds_df = Separates the ocds data into simple (tenderers=NA | 1) or complex (tenderers>1)
 separate_ocds_df <- function(df,type,type_complex="one ocid"){
   starttime <- Sys.time() # Start time
   fdf <- df

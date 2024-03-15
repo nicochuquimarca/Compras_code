@@ -3,7 +3,7 @@
 # Objective    : Get the participant companies in public procurement processes 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2024-01-03
-# Last date mod: 2024-01-18
+# Last date mod: 2024-03-15
 # Pending job  : For the cleaned tenderers, do a check for the number of tenderers
 
 # S0: Preamble ----
@@ -28,89 +28,49 @@ complex_tenders <- prepare_tender_df(ocds_ecu_tenders,"complex") # tenderers>1
 rm(ocds_ecu_tenders,packs,global_wd) # remove objects that will not be used
 # End of S1 ----
 
-
-# S2: First stage tenderers data ----
-# Get the path and names of the first stage files
-s1fpths  <-"data/final/s1_tenderers_temp_files"          # subfolder path
-s1files  <- list.files(path=s1fpths, pattern=".Rdata") # list the temps files names
-# Open the data (Open each file and append it to stage 1 df)
-s1_tenderers <- data.frame()    # stage1 df
-for (i in 1:(length(s1files))){ 
-  # Get the final path
-  s1_file_path <- paste0(s1fpths,"/",s1files[i])
-  # Load the data and do the append
-  load(s1_file_path)
-  s1_tenderers <- rbind(s1_tenderers, complex_tenderers_df)
-  # Remove the temp df (avoids trash in the environment when the loop finishes)
-  rm(complex_tenderers_df)
-}
-rm(s1files,s1_file_path,s1fpths) # remove objects that will not be used
-# Delete the duplicate tenderers (duplicates due to a prior bug)
-s1_tenderers <- s1_tenderers %>% unique() %>% mutate(s1mess="Already mined")
-# Detect the procurement procces that require a second stage mining
-s1_ocids <- s1_tenderers %>% select(ocid,s1mess) %>% unique()
-s2_ocids <- merge(complex_tenders,s1_ocids,by = "ocid",all.x = T)
-s2_ocids <- s2_ocids %>% filter(is.na(s1mess)) %>% select(-c(s1mess)) # df ready to continue mining
+# S2: Get the pending to be mined ocids
+s1fpths  <-"data/final/s1_tenderers_temp_files"  # sub folder path
+s2fpths  <-"data/final/s2_tenderers_temp_files"  # sub folder path
+s3_ocids   <- two_stages_mined_ocids(complex_tenders,s1fpths,s2fpths)
 # End of S2 ----
 
-# S3: Second stage tenderers to mine  ----
-# Open the second stage mined data
-s2fpths  <-"data/final/s2_tenderers_temp_files"          # subfolder path
-s2files  <- list.files(path=s2fpths, pattern=".Rdata") # list the temps files names
-# Open the data (Open each file and append it to stage 1 df)
-s2_tenderers <- data.frame()    # stage1 df
-for (i in 1:(length(s2files))){ 
-  # Get the final path
-  s2_file_path <- paste0(s2fpths,"/",s2files[i])
-  # Load the data and do the append
-  load(s2_file_path)
-  s2_tenderers <- rbind(s2_tenderers, complex_tenderers_df)
-  # Remove the temp df (avoids trash in the environment when the loop finishes)
-  rm(complex_tenderers_df)
-}
-rm(s2files,s2_file_path,s2fpths) # remove objects that will not be used
-s2_tenderers <- s2_tenderers %>% mutate(s1mess="Already mined")
-# Detect the procurement procces that require a second stage mining
-s3_ocids <- s2_tenderers %>% select(ocid,s1mess) %>% unique()
-s3_ocids <- merge(s2_ocids,s3_ocids,by="ocid",all.x = T)
-s3_ocids <- s3_ocids %>% filter(is.na(s1mess)) %>% select(-c(s1mess))
-# En of S3 ----
-
-# S4: Mine the tenderers left-overs ----
-ocids_container <- list()
-vsize <- 50
-ocids_container <- prepare_tender_api(s3_ocids,ocids_container,
-                                      vec_size=vsize)
+# 4: Mine the tenderers left-overs ----
+ocids_container <- list()                             # Ocids container
+vsize <- 50                                           # List element size
+ocids_container <- prepare_tender_api(s3_ocids,       # Get the ocids in lists
+                                     ocids_container, # List name
+                                     vec_size=vsize)  # Element size 
+out_container <- list()                               # Output List
+maxiter <- round(nrow(s3_ocids)/vsize,0)              # Maximum number of iterations
+first_batch_today <- 1                                # User param to run the loop
+current_batch     <- 1                                # User param to run the loop
 # Get tenderers data from the API
-out_container <- list()  # output list
-maxiter <- round(nrow(s3_ocids)/vsize,0)+1# Loop
-first_batch_today <- 1 # Parameter to save the file
-current_batch     <- 1 # Parameter to run the loop and save the file
-
-for (i in current_batch:maxiter){
-Sys.sleep(15)
-ocids_v <- ocids_container[[i]] # Call the batch
+for (i in current_batch:3){                     # Start the loop
+Sys.sleep(15)                                         # Computer sleep for 15 seconds
+ocids_v <- ocids_container[[i]]                       # Call the list element
 for_mess <- cat("Currently running the container ", i, " element \n")
-complex_tenders_complete <- foreach(ocid=ocids_v,
-                                    .packages = c("dplyr","tidyr","jsonlite"),
-                                    .combine = "rbind",
-                                    .errorhandling = "remove") %dopar% {
-  Sys.sleep(15)
-  ocid <- gsub(" ", "%20", ocid) # Replace string when SERCOP made mistake
-  a <- api_get_tender(ocid)
-}
-out_container[[(i-first_batch_today+1)]] <- complex_tenders_complete
-}
-# Collapse and save the already run info 
-complex_tenderers_df <- do.call(rbind,out_container)
-# Save the temporary file in case we needed for late
-iter_num <- 26
-# Change the naming pattern to make it consistent with the system time rather than batches
-# since I changed this
+complex_tenders_complete <- foreach(ocid=ocids_v,     # Set packages to each core
+                            .packages = c("dplyr",    # Set packages to each core 
+                                          "tidyr",    # Set packages to each core
+                                          "jsonlite"),# Set packages to each core
+                            .combine = "rbind",       # Append each core output
+                            .errorhandling = "remove") %dopar% { # Set the action
+  Sys.sleep(15)                                       # Computer sleep for 15 sec
+  ocid <- gsub(" ", "%20", ocid)                      # String handling for special cases
+  a <- api_get_tender(ocid)                           # Call the API
+  }                                                   # End of parallel computing
+out_container[[(i-first_batch_today+1)]] <- complex_tenders_complete # Store the output in the outlist
+}                                                     # End the loop
+complex_tenderers_df <- do.call(rbind,out_container)  # Save the new mined info 
+iter_num <- 27                                        # Name part to be saved
 outpth <- paste0("C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/s2_tenderers_temp_files/newprocedure_iter_",iter_num)
 save(complex_tenderers_df, file=paste0(outpth,".Rdata")) # R format
 write_dta(complex_tenderers_df,paste0(outpth,".dta"))    # Stata format
 # End of S4----
+
+
+
+
 
 # S5: Unify the tenderers in stage 1 and 2 and perform a check ----
 # Total data on tenderers

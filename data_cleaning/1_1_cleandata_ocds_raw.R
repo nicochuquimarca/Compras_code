@@ -3,7 +3,7 @@
 # Objective    : Clean the transactions between the Ecuadorian government and private companies 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2023-09-04
-# Last date mod: 2024-01-18
+# Last date mod: 2024-03-15
 
 # S0: Preamble ----
 # S0.1: Package setup
