@@ -9,7 +9,7 @@
 # S0: Preamble ----
 # Packages, wd setup, functions calls, and parallel setup (ps)
 packs <- list("dplyr","tidyr","jsonlite","foreach","data.table","doSNOW",
-              "parallel","foreign","haven","janitor")            # Declare packages
+              "parallel","foreign","haven","janitor","openxlsx") # Declare packages
 lapply(packs,library, character.only=T)                          # Call packages
 global_wd <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador" # Declare wd
 setwd(global_wd)                                                 # Call wd
@@ -34,19 +34,19 @@ s2fpths  <-"data/final/s2_tenderers_temp_files"  # sub folder path
 s3_ocids   <- two_stages_mined_ocids(complex_tenders,s1fpths,s2fpths)
 # End of S2 ----
 
-# 4: Mine the tenderers left-overs ----
+# S3: Mine the tenderers left-overs ----
 ocids_container <- list()                             # Ocids container
-vsize <- 50                                           # List element size
+vsize <- 50                                          # List element size
 ocids_container <- prepare_tender_api(s3_ocids,       # Get the ocids in lists
                                      ocids_container, # List name
                                      vec_size=vsize)  # Element size 
 out_container <- list()                               # Output List
-maxiter <- round(nrow(s3_ocids)/vsize,0)              # Maximum number of iterations
+maxiter <- round(nrow(s3_ocids)/vsize,0)+1              # Maximum number of iterations
 first_batch_today <- 1                                # User param to run the loop
 current_batch     <- 1                                # User param to run the loop
 # Get tenderers data from the API
-for (i in current_batch:3){                     # Start the loop
-Sys.sleep(15)                                         # Computer sleep for 15 seconds
+for (i in current_batch:maxiter){                     # Start the loop
+Sys.sleep(5)                                         # Computer sleep for 15 seconds
 ocids_v <- ocids_container[[i]]                       # Call the list element
 for_mess <- cat("Currently running the container ", i, " element \n")
 complex_tenders_complete <- foreach(ocid=ocids_v,     # Set packages to each core
@@ -55,7 +55,7 @@ complex_tenders_complete <- foreach(ocid=ocids_v,     # Set packages to each cor
                                           "jsonlite"),# Set packages to each core
                             .combine = "rbind",       # Append each core output
                             .errorhandling = "remove") %dopar% { # Set the action
-  Sys.sleep(15)                                       # Computer sleep for 15 sec
+  Sys.sleep(5)                                       # Computer sleep for 15 sec
   ocid <- gsub(" ", "%20", ocid)                      # String handling for special cases
   a <- api_get_tender(ocid)                           # Call the API
   }                                                   # End of parallel computing
@@ -66,7 +66,14 @@ iter_num <- 27                                        # Name part to be saved
 outpth <- paste0("C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/s2_tenderers_temp_files/newprocedure_iter_",iter_num)
 save(complex_tenderers_df, file=paste0(outpth,".Rdata")) # R format
 write_dta(complex_tenderers_df,paste0(outpth,".dta"))    # Stata format
-# End of S4----
+# End of S3 ----
+
+# S4: Get the ocids leftovers that output an API error ----
+manual_ocids <- s3_ocids %>% select(ocid,tender_id,tender_numberofcompetitors)
+write.xlsx(manual_ocids,file="C:/Users/nicoc/Downloads/tenders_left_overs.xlsx")
+# End of S4 ----
+
+
 
 
 
