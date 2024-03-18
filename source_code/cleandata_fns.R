@@ -7,12 +7,13 @@
 # version3: 2024-01-04 Get the tenderers data directly from the API
 # version4: 2024-01-05 Prepare the tenders data before calling the API
 # version5: 2024-03-15 Modify the tenderers function and source the first and second stage mined ocids
+# version6: 2024-03-17 Source the third stage (manual) mined ocids
 
 # Function List
 # Fn1: clean_file = Cleans a given df from the Open Purchase Portal in xlsx format
 # Fn2: clean_sri_file = Clean SRI registry data files
 # Fn3: prepare_tender_df = Prepares tenders df to get the tenderers
-# Fn4: two_stages_mined_ocids = Retrieves the ocids remained to be mined
+# Fn4: three_stages_mined_ocids = Retrieves the ocids remained to be mined
 # Fn5: prepare_tender_api = Prepare the public procurement data before the api
 # Fn6: api_get_tender = Get and clean the API info to get tenderers
 # Fn7: fix_problem_batch = Removes a problematic tender from the batch, and returns a clean list
@@ -194,8 +195,8 @@ prepare_tender_df <- function(df,type){
 }
 
 
-# Fn4: two_stages_mined_ocids = Retrieves the ocids remained to be mined
-two_stages_mined_ocids <- function(df,s1fpths,s2fpths){
+# Fn4: three_stages_mined_ocids = Retrieves the ocids remained to be mined
+three_stages_mined_ocids <- function(df,s1fpths,s2fpths,s3fpths){
   starttime <- Sys.time() # Start time
   # 1. Open all the files from stage 1
     s1files  <- list.files(path=s1fpths, pattern=".Rdata") # List files names
@@ -237,11 +238,24 @@ two_stages_mined_ocids <- function(df,s1fpths,s2fpths){
     s3_ocids <- s3_ocids %>%                       # Ocids mined in stage 3
                 filter(is.na(s1mess)) %>%          # All that have null message
                 select(-c(s1mess))                 # Get only the ocid id
+  # 5. Open all files from stage 3
+    s3_file <- paste0(s3fpths,"/manual_tenderers.xlsx")   # Get the manual ocids file name
+    s3_tenderers <- read.xlsx(s3_file,sheet="Hoja1") # Open the file
+  # 6. Get procurement process that require  detailed check
+    s3_tenderers <- s3_tenderers %>%               # Stage 3 processes
+      mutate(s1mess="Already mined")               # Insert a message
+    s4_ocids <- s3_tenderers %>%                   # Get ocids unique
+      select(ocid,s1mess) %>% unique()             # ocids and already mined mess
+    s4_ocids <- merge(s3_ocids,s4_ocids,by="ocid", # Left join between s2_ocids
+                      all.x = T)                   # and stage2 mined processes
+    s4_ocids <- s4_ocids %>%                       # Ocids mined in stage 3
+      filter(is.na(s1mess)) %>%                    # All that have null message
+      select(-c(s1mess))                           # Get only the ocid id
   # User message and fn output
   endtime <- Sys.time()
   fntime  <- round(endtime-starttime,1)
   mess    <- cat("function runs in ",fntime," seconds \n")
-  return(s3_ocids)
+  return(s4_ocids)
 }
 
 

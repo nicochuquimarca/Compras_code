@@ -28,13 +28,14 @@ complex_tenders <- prepare_tender_df(ocds_ecu_tenders,"complex") # tenderers>1
 rm(ocds_ecu_tenders,packs,global_wd) # remove objects that will not be used
 # End of S1 ----
 
-# S2: Get the pending to be mined ocids
+# S2: Get the pending to be mined ocids ----
 s1fpths  <-"data/final/s1_tenderers_temp_files"  # sub folder path
 s2fpths  <-"data/final/s2_tenderers_temp_files"  # sub folder path
-s3_ocids   <- two_stages_mined_ocids(complex_tenders,s1fpths,s2fpths)
+s3fpths  <-"data/final/s3_tenderers_temp_files"  # sub folder path
+s3_ocids   <- three_stages_mined_ocids(complex_tenders,s1fpths,s2fpths,s3fpths)
 # End of S2 ----
 
-# S3: Mine the tenderers left-overs ----
+# S3: Mine the tenderers left-overs ---- The data mining is over, however this is the script that makes this possible
 ocids_container <- list()                             # Ocids container
 vsize <- 50                                          # List element size
 ocids_container <- prepare_tender_api(s3_ocids,       # Get the ocids in lists
@@ -67,13 +68,6 @@ outpth <- paste0("C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/s
 save(complex_tenderers_df, file=paste0(outpth,".Rdata")) # R format
 write_dta(complex_tenderers_df,paste0(outpth,".dta"))    # Stata format
 # End of S3 ----
-
-# S4: Get the ocids leftovers that output an API error ----
-manual_ocids <- s3_ocids %>% select(ocid,tender_id,tender_numberofcompetitors)
-write.xlsx(manual_ocids,file="C:/Users/nicoc/Downloads/tenders_left_overs.xlsx")
-# End of S4 ----
-
-
 
 
 
