@@ -67,35 +67,4 @@ iter_num <- 27                                        # Name part to be saved
 outpth <- paste0("C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/s2_tenderers_temp_files/newprocedure_iter_",iter_num)
 save(complex_tenderers_df, file=paste0(outpth,".Rdata")) # R format
 write_dta(complex_tenderers_df,paste0(outpth,".dta"))    # Stata format
-# End of S3 ----
-
-
-
-
-
-# S5: Unify the tenderers in stage 1 and 2 and perform a check ----
-# Total data on tenderers
-stenders_total <- rbind(s1_tenderers,s2_tenderers)
-rm(s1_tenderers,s2_tenderers,s1_ocids,s2_ocids,s3_ocids)
-stenders_total <- stenders_total %>% group_by(ocid) %>% # Get the total number od tenderers by ocid
-  mutate(tenderers_num = n_distinct(tenderer_id)) %>% 
-  ungroup()
-stenders_to_m  <- complex_tenders %>% select(ocid,tender_numberofcompetitors) %>% unique()
-stenders_total <- merge(stenders_total,stenders_to_m,by="ocid",all.x = T)
-stenders_total <- stenders_total %>% mutate(num_comp_test=tenderers_num-tender_numberofcompetitors)
-table(stenders_total$num_comp_test) # This validates that the number of competitors from the tenderers data matches with the amount of ids in the downloaded data
-# Put the ids in a proper format
-stenders_total <- stenders_total %>% 
-      mutate(tenderer_type_id=ifelse(substr(tenderer_id,4,6)=="RUC",
-                               substr(tenderer_id,4,6),
-                               substr(tenderer_id,0,2)),
-       tenderer_id2=ifelse(substr(tenderer_id,4,6)=="RUC",
-                           substr(tenderer_id,8,20),
-                           sub(".*-(.*)-.*", "\\1",tenderer_id))) %>%
-  mutate(tenderer_type=ifelse(tenderer_type_id=="ID" & nchar(tenderer_id2)!=13,
-                              "Foreign","Domestic"))
-# Save the total tenderers data
-outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/ocds_ecu_tenderers_total"
-save(stenders_total, file=paste0(outpth,".Rdata")) # R format
-write_dta(stenders_total,paste0(outpth,".dta"))   # Stata format
-# End of S5 ---- 
+# End of S3, end of file ----

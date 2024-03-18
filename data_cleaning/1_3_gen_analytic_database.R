@@ -3,19 +3,44 @@
 # Objective    : Clean the transactions between the Ecuadorian government and private companies 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2024-01-24
-# Last date mod: 2024-01-24
+# Last date mod: 2024-03-17
 # Pending job  : Merge the data from tenders
 
 # S0: Preamble ----
   # S0.1: Package setup
   packs <- list("dplyr","tidyr","jsonlite","foreach","data.table","doSNOW",
-              "parallel","foreign","haven","janitor")            # Declare packages
+              "parallel","foreign","haven","janitor","openxlsx")  # Declare packages
   lapply(packs,library, character.only=T)                          # Call packages
   # S0.2: Set the wd
   global_wd <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador"
   setwd(global_wd)
   source(paste0(global_wd,"/Compras_code/source_code/cleandata_fns.R")) # Call functions
 # End of S0 ----
+  
+# S1: Open all the tenders data ----
+load("data/final/ocds_ecu_tenders.Rdata")
+simple_tenders <- prepare_tender_df(ocds_ecu_tenders,"simple") # tenderers=NA, 0 or 1  
+complex_tenders <- prepare_tender_df(ocds_ecu_tenders,"complex") # tenderers>1
+rm(ocds_ecu_tenders,packs,global_wd) # remove objects that will not be used
+# End of S1 ----
+
+# S2: Open all the tenderers data ----
+s1fpths  <-"data/final/s1_tenderers_temp_files"  # sub folder path
+s2fpths  <-"data/final/s2_tenderers_temp_files"  # sub folder path
+s3fpths  <-"data/final/s3_tenderers_temp_files"  # sub folder path
+stenderers_total  <- get_all_tenders_tenderers(s1fpths,s2fpths,s3fpths) # Get all the mined tenderers
+two_way_tenderers_test(stenderers_total,complex_tenders)
+# End of S2 ----
+
+
+
+  
+
+  
+  
+  
+  
+  
 
 # S1: Load the two dataframes ----
   # S1.1: Load the transaction data frame and the tenderers

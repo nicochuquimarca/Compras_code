@@ -7,17 +7,19 @@
 # version3: 2024-01-04 Get the tenderers data directly from the API
 # version4: 2024-01-05 Prepare the tenders data before calling the API
 # version5: 2024-03-15 Modify the tenderers function and source the first and second stage mined ocids
-# version6: 2024-03-17 Source the third stage (manual) mined ocids
+# version6: 2024-03-17 Source the third stage (manual) mined ocids and function to open all the mined ocids
 
 # Function List
-# Fn1: clean_file = Cleans a given df from the Open Purchase Portal in xlsx format
-# Fn2: clean_sri_file = Clean SRI registry data files
-# Fn3: prepare_tender_df = Prepares tenders df to get the tenderers
-# Fn4: three_stages_mined_ocids = Retrieves the ocids remained to be mined
-# Fn5: prepare_tender_api = Prepare the public procurement data before the api
-# Fn6: api_get_tender = Get and clean the API info to get tenderers
-# Fn7: fix_problem_batch = Removes a problematic tender from the batch, and returns a clean list
-# Fn8: separate_ocds_df = Separates the ocds data into simple (tenderers=NA | 1) or complex (tenderers>1)
+# Fn1:  clean_file = Cleans a given df from the Open Purchase Portal in xlsx format
+# Fn2:  clean_sri_file = Clean SRI registry data files
+# Fn3:  prepare_tender_df = Prepares tenders df to get the tenderers
+# Fn4:  three_stages_mined_ocids = Retrieves the ocids remained to be mined
+# Fn5:  prepare_tender_api = Prepare the public procurement data before the api
+# Fn6:  api_get_tender = Get and clean the API info to get tenderers
+# Fn7:  fix_problem_batch = Removes a problematic tender from the batch, and returns a clean list
+# Fn8:  get_all_tenders_tenderers = Get all the ocids with two or more tenderers
+# Fn9:  two_way_tenderers_test = Test the number of tenderers coincide
+# Fn10: separate_ocds_df = Separates the ocds data into simple (tenderers=NA | 1) or complex (tenderers>1)
 
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
@@ -352,8 +354,120 @@ fix_problem_batch <- function(df=NULL,container=NULL,batch_number=NULL,failed_oc
   return(container)
 }
 
+# Fn8: get_all_tenders_tenderers = Get all the ocids with two or more tenderers
+get_all_tenders_tenderers <- function(s1fpths,s2fpths,s3fpths){
+  starttime <- Sys.time() # Start time
+  # 1. Open all the files from stage 1
+   s1files  <- list.files(path=s1fpths, pattern=".Rdata") # List files names
+   s1_tenderers <- data.frame()                           # Stage 1 df
+   for (i in 1:(length(s1files))){                        # Start the loop
+       s1_file_path <- paste0(s1fpths,"/",s1files[i])     # Get the file path
+       load(s1_file_path)                                 # Load the file
+       s1_tenderers <- rbind(s1_tenderers,                # Append the file 
+                          complex_tenderers_df)           # Append the file
+       rm(complex_tenderers_df)                           # Remove the temp df
+   }                                                      # End the loop
+   s1_tenderers <- s1_tenderers %>% unique() # Delete duplicates (due to a bug)
+  # 2. Open all the files from stage 2
+    s2files  <- list.files(path=s2fpths, pattern=".Rdata") # List files names
+    s2_tenderers <- data.frame()                           # Stage 2 df
+    for (i in 1:(length(s2files))){                        # Start the loop 
+        s2_file_path <- paste0(s2fpths,"/",s2files[i])     # Get the file path
+        load(s2_file_path)                                 # Load the file
+        s2_tenderers <- rbind(s2_tenderers,                # Append the file
+                          complex_tenderers_df)            # Append the file
+        rm(complex_tenderers_df)                           # Remove the temp df
+    }                                                      # End the loop
+    s2_tenderers <- s2_tenderers %>% unique() # Delete duplicates (just in case)  
+  # 3. Open all files from stage 3
+    s3_file <- paste0(s3fpths,"/manual_tenderers.xlsx")    # Get the manual ocids file name
+    s3_tenderers <- read.xlsx(s3_file,sheet="Hoja1")       # Open the file
+    s3_tenderers <- s3_tenderers %>% unique() # Delete duplicates (just in case)
+  # 4. Append the stages 1, 2, and 3 dfs
+    stenders_total <- rbind(s1_tenderers,s2_tenderers,s3_tenderers)
+  # 5. Put the firms id in a proper format
+    stenders_total <- stenders_total %>% 
+      mutate(tenderer_type_id=ifelse(substr(tenderer_id,4,6)=="RUC",
+                                     substr(tenderer_id,4,6),
+                                     substr(tenderer_id,0,2)),
+             tenderer_id2=ifelse(substr(tenderer_id,4,6)=="RUC",
+                                substr(tenderer_id,8,20),
+                                sub(".*-(.*)-.*", "\\1",tenderer_id))) %>%
+      mutate(tenderer_type=ifelse(tenderer_type_id=="ID" & nchar(tenderer_id2)!=13,
+                                  "Foreign","Domestic"))
+  # Out message and fn output
+    endtime <- Sys.time()
+    fntime  <- round(endtime-starttime,1)
+    mess    <- cat("function runs in ",fntime," seconds \n")
+    return(stenders_total)
+}
 
-# Fn8: separate_ocds_df = Separates the ocds data into simple (tenderers=NA | 1) or complex (tenderers>1)
+
+# Fn9:two_way_tenderers_test = Test the number of tenderers coincide
+two_way_tenderers_test <- function(stenderers_total,complex_tenders){
+  # S1: Get the total number of tenderers by ocid
+  stenders_total <- stenderers_total %>% group_by(ocid) %>% # Group by ocid 
+    mutate(tenderers_num = n_distinct(tenderer_id)) %>%     # Count tenderers
+    ungroup()                                       # Go back to un-grouped data
+  # S2: stenderers_total vs complex_tenders test (First test)
+  cttm <- complex_tenders %>%                          # Call the complex_tenders df
+    select(ocid,tender_numberofcompetitors) %>%  # Select only two variables
+    unique()                                     # Delete plausible duplicates
+  stenders_total_t <- merge(stenders_total,cttm,       # df x and df y
+                            by="ocid",all.x = T)       # Left-join with ocid as key
+  stenders_total_t <- stenders_total_t %>%             # Call the test df
+    mutate(num_comp_test=tenderers_num-tender_numberofcompetitors) # Get differences
+  # s2.1 Test 1.1: The number of competitors coincide exactly
+  t1nc <- stenders_total_t %>% group_by() %>%        # Group the data
+    summarise(rowt=sum(num_comp_test))         # Get row totals in a column
+  t1ncnum <- as.numeric(t1nc[1,1])                   # Row total as number
+  if(t1ncnum==0){                                    # Perform test
+    cat("Test1.1 approved, the mined ocid tenderers number is the same as the complex df \n")
+  }
+  else{                                              # Error message if the test fails
+    stop("Error: Test1.1 failed the mined ocid tenderers number is not the same as the complex df \n")
+  }
+  # s2.2 Test 1.2: The rows from the original and the merged dataframes are the same
+  t1nrowst <- nrow(stenders_total)-nrow(stenders_total_t) # Get the number of rows
+  if(t1nrowst==0){                                        # Perform test
+    cat("Test1.2 approved, the original and the merged dfs have the same number of rows \n")
+  }
+  else{                                              # Error message if the test fails
+    stop("Error: Test1.2 failed, the original and the merged dfs have different number of rows \n")
+  }
+  # S3: complex_tenders vs stenderers_total
+  sttm <- stenders_total %>%                # Call the tenderers df 
+    select(ocid,tenderers_num) %>%  # Select only the ocids and the tenderers number
+    unique()                        # Delete duplicates
+  complex_tenders_t <- merge(complex_tenders,sttm, # df x and df y
+                             by="ocid",all.x=T)  # Left-join with ocid as key
+  complex_tenders_t <- complex_tenders_t %>%       # Call the test df
+    mutate(num_comp_test=tender_numberofcompetitors-tenderers_num) # Get differences
+  # S3.1 Test 2.1: The number of competitors coincide exactly
+  t2nc <- complex_tenders_t %>% group_by() %>%     # Group the data
+    summarise(rowt=sum(num_comp_test))       # Get row totals in a column
+  t2ncnum <- as.numeric(t2nc[1,1])                 # Row total as number
+  if(t2ncnum==0){                                  # Perform test
+    cat("Test2.1 approved, complex tenders df is the same as the mined ocid tenderers number \n")
+  }
+  else{                                            # Error message if the test fails
+    stop("Error: Test2.1 failed, complex tenders df is not the same as the mined ocid tenderers number  \n")
+  }
+  # s3.2 Test 2.2: The rows from the original and the merged dataframes are the same
+  t2nrowst <- nrow(complex_tenders)-nrow(complex_tenders_t) # Get the number of rows
+  if(t2nrowst==0){                                        # Perform test
+    cat("Test2.2 approved, the original and merfed dfs have the same number of rows \n")
+  }
+  else{                                              # Error message if the test fails
+    stop("Error: Test2.2 failed, the original and the merged dfs have different number of rows \n")
+  }
+  # Out message
+  mess <- "Tests 1 and 2 done"
+  return(mess)
+}
+
+
+# Fn10: separate_ocds_df = Separates the ocds data into simple (tenderers=NA | 1) or complex (tenderers>1)
 separate_ocds_df <- function(df,type,type_complex="one ocid"){
   starttime <- Sys.time() # Start time
   fdf <- df
