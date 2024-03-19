@@ -21,11 +21,11 @@ registerDoSNOW(my.cluster)                                   # ps: set ps
 
 
 # S1: Open all the tenderers data ----
-load("data/final/ocds_ecu_tenders.Rdata")
+load("data/final/ocds_ecu.Rdata")
 # Divide them in simple tenders or complex tenders
-simple_tenders  <- prepare_tender_df(ocds_ecu_tenders,"simple")  # tenders=0,NA,1 
-complex_tenders <- prepare_tender_df(ocds_ecu_tenders,"complex") # tenderers>1
-rm(ocds_ecu_tenders,packs,global_wd) # remove objects that will not be used
+simple_tenders  <- prepare_tender_df(ocds_ecu,"simple")  # tenders=0,NA,1 
+complex_tenders <- prepare_tender_df(ocds_ecu,"complex") # tenderers>1
+rm(ocds_ecu,packs,global_wd) # remove objects that will not be used
 # End of S1 ----
 
 # S2: Get the pending to be mined ocids ----

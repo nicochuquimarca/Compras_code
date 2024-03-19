@@ -1,24 +1,29 @@
-# Open data from the Kapak project
+                  # Oil Shocks on private sector companies #
+# Clean the 2012-2014 period public procurement processes
+# Objective    : Clean the transactions between the Ecuadorian government and private companies 
+# Author       : Nicolás Chuquimarca, USFQ
+# Date created : 2024-03-18
+# Last date mod: 2024-03-18
 
-# Packages
-packs <- list("tidyverse","dplyr","foreign","haven")
-lapply(packs, library, character.only=T)
 
-# Set wd
-wd_path <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador"
-setwd(wd_path)
-ocds_ec_p <- "./data/final/ocds_ecu.Rdata"
-
-# 01 Número de participantes por proceso de subasta SIE
-file_path <- "./data/raw/Kapak/01_num participantes x proceso sie.csv"
-num_particip_df <- read.csv(file_path,header=T)
-
-# 02 Información sobre adjudicaciones de procesos SIE (merge RUC for government institutions)
+# S0: Preamble ----
+  # S0.1: Package setup
+  packs <- list("dplyr","tidyr","jsonlite","foreach","data.table","doSNOW",
+              "parallel","foreign","haven","janitor","openxlsx")  # Declare packages
+  lapply(packs,library, character.only=T)                          # Call packages
+  # S0.2: Set the wd and clean some prior paths
+  global_wd <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador"
+  setwd(global_wd)
+  rm(packs,global_wd)
+# End of S0 ----
+  
+# S1: SIE 2012-2014
 file_path  <- "./data/raw/Kapak/02_adjudicaciones de procesos sie finalizados.csv"
 adj_sie_fin <- read.csv(file_path,header = T)
 load(ocds_ec_p)
 ocds_ecu_rn <- ocds_ecu %>% select(buyer_name,buyer_id2) %>% unique() %>%
                rename(entidad_ruc=buyer_id2,entidad=buyer_name)
+
 # Handle duplicated entidad and entidad_ruc
 ocds_ecu_rn <- ocds_ecu_rn %>% 
                mutate(entidad=if_else(entidad_ruc=="0560011070001", # Hay varias casas de la cultura
@@ -50,7 +55,6 @@ write.csv(adj_sie_fin_ent_rucs,"./data/raw/Kapak/02_adjudicaciones de procesos s
 # Write the complete database to dta and R formats
 outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/sie1214"
 save(adj_sie_fin2, file=paste0(outpth,".Rdata")) # R format
-write_dta(adj_sie_fin2,paste0(outpth,".dta"))   # Stata format
 
 
 # 03 Información sobre adjudicaciones de procesos GEN - Publicación
@@ -60,7 +64,6 @@ adj_pub_fin2 <- merge(adj_pub_fin,ocds_ecu_rn,by="entidad",all.x = T)
 # Write the complete database to dta and R formats
 outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/pub1214"
 save(adj_sie_fin2, file=paste0(outpth,".Rdata")) # R format
-write_dta(adj_sie_fin2,paste0(outpth,".dta"))   # Stata format
 
 
 

@@ -8,6 +8,8 @@
 # version4: 2024-01-05 Prepare the tenders data before calling the API
 # version5: 2024-03-15 Modify the tenderers function and source the first and second stage mined ocids
 # version6: 2024-03-17 Source the third stage (manual) mined ocids and function to open all the mined ocids
+# version7: 2024-03-18 Unify all the tenderers to the final data
+# version8: 2024-03-19 Put the type of tenderer company
 
 # Function List
 # Fn1:  clean_file = Cleans a given df from the Open Purchase Portal in xlsx format
@@ -20,6 +22,7 @@
 # Fn8:  get_all_tenders_tenderers = Get all the ocids with two or more tenderers
 # Fn9:  two_way_tenderers_test = Test the number of tenderers coincide
 # Fn10: separate_ocds_df = Separates the ocds data into simple (tenderers=NA | 1) or complex (tenderers>1)
+# Fn11: complex_ocds_tenders = Get the cleaned complex ocids with the tenderers info
 
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
@@ -108,7 +111,21 @@ clean_file <- function(file_name,wd){
                                substr(supplier_id,8,20),
                                sub(".*-(.*)-.*", "\\1",supplier_id))) %>%
     mutate(supplier_type=ifelse(supplier_type_id=="ID" & nchar(supplier_id2)!=13,
-                                "Foreign","Domestic")) %>% 
+                                "Foreign","Domestic")) %>%
+    mutate(supplier_type_company=ifelse(supplier_type=="Foreign",supplier_type,
+                                 ifelse(supplier_type=="Domestic" & 
+                                       nchar(supplier_id2)==13 &
+                                       substr(supplier_id2,3,3)=="9",
+                                       "Legal Entity",
+                                 ifelse(supplier_type=="Domestic" &
+                                       nchar(supplier_id2)==13 &
+                                       substr(supplier_id2,3,3) =="6",    
+                                        "State-own",
+                                 ifelse(supplier_type=="Domestic" &
+                                       nchar(supplier_id2)==13 &
+                                       substr(supplier_id2,3,3) !="9" &
+                                       substr(supplier_id2,3,3) !="6",   
+                                       "Natural Person","Other type"))))) %>% 
     # Filter the awards with award_amount = NA
     filter(!is.na(award_amount))
   
@@ -395,6 +412,10 @@ get_all_tenders_tenderers <- function(s1fpths,s2fpths,s3fpths){
                                 sub(".*-(.*)-.*", "\\1",tenderer_id))) %>%
       mutate(tenderer_type=ifelse(tenderer_type_id=="ID" & nchar(tenderer_id2)!=13,
                                   "Foreign","Domestic"))
+  # 6. Put the number of tenderers
+    stenders_total <- stenders_total %>% group_by(ocid) %>% # Group by ocid 
+      mutate(tenderers_num = n_distinct(tenderer_id)) %>%     # Count tenderers
+      ungroup()                                       # Go back to un-grouped data
   # Out message and fn output
     endtime <- Sys.time()
     fntime  <- round(endtime-starttime,1)
@@ -468,7 +489,7 @@ two_way_tenderers_test <- function(stenderers_total,complex_tenders){
 
 
 # Fn10: separate_ocds_df = Separates the ocds data into simple (tenderers=NA | 1) or complex (tenderers>1)
-separate_ocds_df <- function(df,type,type_complex="one ocid"){
+separate_ocds_df <- function(df,df2,type,num_competitors){
   starttime <- Sys.time() # Start time
   fdf <- df
   # 0 Test the user introduced the correct string
@@ -477,30 +498,63 @@ separate_ocds_df <- function(df,type,type_complex="one ocid"){
     # Simple tenders
     if(type == "simple"){
       fdf <- fdf %>% 
-        filter(is.na(tender_numberofcompetitors) |tender_numberofcompetitors==1)
+        filter(is.na(tender_numberofcompetitors) |tender_numberofcompetitors==1) %>%
+        mutate(tenderer_id=supplier_id,tenderer_name=supplier_name,
+               tenderer_type_id=supplier_type_id, tenderer_id2=supplier_id2,
+               tenderer_type=supplier_type,
+               tenderers_num=1,
+               tenderer_winner="winner") %>%
+        mutate(tenderer_type_company=ifelse(supplier_type=="Foreign",supplier_type,
+                                     ifelse(supplier_type=="Domestic" & 
+                                            nchar(supplier_id2)==13 &
+                                            substr(supplier_id2,3,3)=="9",
+                                            "Legal Entity",
+                                     ifelse(supplier_type=="Domestic" &
+                                            nchar(supplier_id2)==13 &
+                                            substr(supplier_id2,3,3) =="6",    
+                                            "State-own",
+                                     ifelse(supplier_type=="Domestic" &
+                                            nchar(supplier_id2)==13 &
+                                            substr(supplier_id2,3,3) !="9" &
+                                            substr(supplier_id2,3,3) !="6",   
+                                            "Natural Person","Other type")))))
     }
     # Complex tenders
-    if(type=="complex" & type_complex=="one ocid")  {
-      cat("complex, single ocids selected \n")
+    if(type=="complex") {
       fdf <- fdf %>%
-        filter(tender_numberofcompetitors>1)
-      # In other df, get the duplicated ocids
-      df_m <- fdf %>% get_dupes(ocid) %>% unique() %>% select(award_id) %>% 
-              unique() %>% mutate(ocid_dup="Yes")
-      fdf <- merge(fdf,df_m,by="award_id",all.x=T)
-      # Return only the ocids that are not duplicated
-      fdf <- fdf %>% filter(is.na(ocid_dup))
-    }
-    if(type=="complex" & type_complex=="multiple ocid"){
-      cat("complex, multiple ocids selected \n")
-      fdf <- fdf %>%
-        filter(tender_numberofcompetitors>1)
-      # In other df, get the duplicated ocids
-      df_m <- fdf %>% get_dupes(ocid) %>% unique() %>% select(award_id) %>% 
-        unique() %>% mutate(ocid_dup="Yes")
-      fdf <- merge(fdf,df_m,by="award_id",all.x=T)
-      # Return the more than one ocids
-      fdf <- fdf %>% filter(ocid_dup=="Yes")
+       filter(tender_numberofcompetitors==num_competitors)
+      fdf_nrows <- nrow(fdf)
+      cat(paste0("Number of ocids with ",num_competitors, " different tenders ",fdf_nrows, " \n"))
+      expnrows <- num_competitors * fdf_nrows
+      cat(paste0("Expected number of rows: ",expnrows, " \n"))
+      df2 <- df2 %>% filter(tenderers_num==num_competitors) %>%
+             select(-c(tender_id))
+      fdf <- merge(fdf,df2,by="ocid",all.x=T)
+      fdf <- fdf %>% mutate(tenderer_winner=ifelse(supplier_id2==tenderer_id2,
+                                                   "winner","loser")) %>%
+             mutate(tenderer_type_company=ifelse(tenderer_type=="Foreign",tenderer_type,
+                                          ifelse(tenderer_type=="Domestic" & 
+                                                 nchar(tenderer_id2)==13 &
+                                                 substr(tenderer_id2,3,3)=="9",
+                                                 "Legal Entity",
+                                          ifelse(tenderer_type=="Domestic" &
+                                                 nchar(tenderer_id2)==13 &
+                                                 substr(tenderer_id2,3,3) =="6",    
+                                                 "State-own",
+                                          ifelse(tenderer_type=="Domestic" &
+                                                 nchar(tenderer_id2)==13 &
+                                                 substr(tenderer_id2,3,3) !="9" &
+                                                 substr(tenderer_id2,3,3) !="6",   
+                                                 "Natural Person","Other type")))))
+        
+      # Do some checks
+      fdf_nrows <- nrow(fdf) # Get the number of rows after the merge
+      if(fdf_nrows == expnrows){
+        cat("Number of rows == Number of expected rows \n")
+      }
+      else{
+        stop("Number of rows in merged df != Number of expected rows")
+      }
     }
     # 3 Print the performance message
     endtime <- Sys.time()
@@ -515,4 +569,24 @@ separate_ocds_df <- function(df,type,type_complex="one ocid"){
   else{
     stop("Error: function only accepts 'simple' or 'complex' type")
   }
+}
+
+# Fn11: complex_ocds_tenders = Get the cleaned complex ocids with the tenderers info
+complex_ocds_tenders_df <- function(df,df2,type,num_competitors){
+  complex_tenders_list <- list() # List that will store the cleaned dataframes
+  nc_df   <- df %>% select(tender_numberofcompetitors) %>% # Retrieve only number of competitors
+    unique() %>% filter(tender_numberofcompetitors>1)      # Get unique values
+  nc_vec  <- nc_df$tender_numberofcompetitors[order(nc_df$tender_numberofcompetitors)] # Get the number of competitors in a vector for the loop
+  maxiter <- length(nc_vec) # Define the maximum element of the vector
+  # Run the looop
+  for (i in 1:maxiter){
+    num_competitors <- nc_vec[i] # Get the number of competitors
+    user_message <- paste0("Currently working with ocids with ",num_competitors," distinct tenderers \n")
+    cat(user_message)
+    cdf <- separate_ocds_df(df,df2,type="complex",num_competitors)
+    complex_tenders_list[[i]] <- cdf
+    rm(cdf)
+  }
+  complex_tenders <- do.call(rbind,complex_tenders_list)
+  return(complex_tenders)
 }

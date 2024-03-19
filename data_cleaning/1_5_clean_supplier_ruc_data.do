@@ -1,11 +1,12 @@
 /////////////// OIL SHOCKS ON PRIVATE SECTOR COMPANIES /////////////////////////
-//////////////               CLEAN RUC DATA            /////////////////////////
+//////////////            CLEAN SUPPLIER RUC DATA       ////////////////////////
 ////////////////////////////////////////////////////////////////////////////////
 
 /*
 Author: Nicolás Chuquimarca, under the guidance of Wladimir Zanoni
-version 0.1, 2024-03-08: Document the RUC cleaning
+version 0.1, 2024-03-08: Document the RUC cleaning procedure
 version 0.2, 2024-03-09: Export the tables, and export the clean dta file
+version 1.0, 2024-03-19: Export the final dta
 */
 
 ***************************** SET STATA ****************************************
@@ -18,9 +19,8 @@ set seed 1234
 set processors 2
 cd "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\final"
 global datain  "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\raw\sercop_proveedores"
-global dataout "C:\Users\nicoc\Dropbox\IDB\ShocksPetroleros\data"
+global dataout "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\final"
 global tabtexout "C:\Users\nicoc\Dropbox\Apps\Overleaf\ShocksPetroleros\tables"
-
 }
 di "End of SET STATA section"
 
@@ -161,7 +161,7 @@ di "End of SET STATA section"
 di "End of DATA section!"	   
 
 
-************************* TRIM THE DATA ***************************************
+******************* TRIM AND EXPORT THE DATA ***********************************
 {
     * First stage trim 
 	keep if Other == 0 				 // Keep only Ecuadorian suppliers
@@ -170,5 +170,7 @@ di "End of DATA section!"
 	* Second stage trim
 	keep if ruc_char == 0 			     // Keep only firms without characters in the ID
 	keep if rucl     == 13 				 // Keep only firms with the proper ruc length 
+	* Export the data
+	save "$dataout\suppliers_clean.dta", replace // final dta file in non-shared folder
 }
-di "End of TRIM THE Data section!"
+di "End of TRIM AND EXPORT THE DATA section, end of file"
