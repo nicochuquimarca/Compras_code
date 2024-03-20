@@ -10,6 +10,7 @@
 # version6: 2024-03-17 Source the third stage (manual) mined ocids and function to open all the mined ocids
 # version7: 2024-03-18 Unify all the tenderers to the final data
 # version8: 2024-03-19 Put the type of tenderer company
+# version9: 2024-03-20 Get unique name and ruc id for government id
 
 # Function List
 # Fn1:  clean_file = Cleans a given df from the Open Purchase Portal in xlsx format
@@ -23,6 +24,8 @@
 # Fn9:  two_way_tenderers_test = Test the number of tenderers coincide
 # Fn10: separate_ocds_df = Separates the ocds data into simple (tenderers=NA | 1) or complex (tenderers>1)
 # Fn11: complex_ocds_tenders = Get the cleaned complex ocids with the tenderers info
+# Fn12: ruc_name_clean = Get the name and ruc id for government entities
+# Fn13: ruc_name_d_sri_clean = Clean the duplicated names by using SRI registry (it returns unique but again duplicated dfs)
 
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
@@ -590,3 +593,64 @@ complex_ocds_tenders_df <- function(df,df2,type,num_competitors){
   complex_tenders <- do.call(rbind,complex_tenders_list)
   return(complex_tenders)
 }
+
+
+# Fn12: ruc_name_clean = Get the name and ruc id for government entities
+ruc_name_clean <- function(ocds_ecu_new){
+  
+  # S1. Get name and ruc id only from 15-23 data
+  df <- ocds_ecu_new %>%                                 # From 15-23 info
+        select(buyer_name,buyer_id2) %>% unique() %>%    # Get RUC and name
+        rename(entidad_ruc=buyer_id2,entidad=buyer_name) # rename to match Kapak var names
+  # S2. Get the names with various RUC ids in a new df
+  df_d <- df %>% get_dupes(entidad) %>%               # Get duplicated names
+              select(entidad,dupe_count) %>% unique() # Get unique values only
+  # S3. Identify the duplicated names in the original dataframe
+  df <- merge(df,df_d,by="entidad",all.x=T) # Merge that with the prior df
+  df <- df %>%                              # Call ruc_name df
+        mutate(dupe_count=ifelse(is.na(dupe_count), # Put 0 for unique names
+                                 0,dupe_count))     # Otherwise dupe_count
+  # S4. Split the ruc and name df into unique and duplicated
+  df_u <- df %>% filter(dupe_count==0)  # Unique
+  df_d <- df %>% filter(dupe_count!=0)  # Duplicated
+  # S5. Prepare to export the two dataframes as lists
+  df_list <- list() # Define the list
+  df_list[[1]] <- df_u   # Unique     = first list element
+  df_list[[2]] <- df_d   # Duplicated = second list element
+  
+  return(df_list) 
+}
+  
+
+# Fn13: ruc_name_d_sri_clean = Clean the duplicated names by using SRI registry (it returns unique but again duplicated dfs)
+ruc_name_d_sri_clean <- function(df,file_path){
+  # S1. Open xlsx file with the name as given by the SRI
+  df_xlsx <- read.xlsx(file_path,sheet="Sheet 1") # Open the file
+  # S2. Test that every RUC number from the df is in the xlsx file
+  df_xlsx_t <- df_xlsx %>% select(buyer_id2,buyer_name_sri,same_sri_name) # Stay only with the ruc id and the check column from the xlsx file
+  mdf <- merge(df,df_xlsx_t,                      # Do a left-join based in the ruc id
+               by.x="entidad_ruc",by.y="buyer_id2",all.x=T)
+  tdf <- mdf %>% filter(is.na(same_sri_name)) # Get all the Null values (searching for new cases)
+  tnum <- nrow(tdf)                           # Number of rows in the df
+  if(tnum == 0){                              # Check if I need to add new cases
+    cat("All the state entities in the ruc_name_d df are in the xlsx file")             # Message when succesful
+  }
+  else {
+    stop("Error: There are some entities that are not in the xlsx file, please check")  # Message if an error happens
+  }
+  # S3. Format the two dataframes that will be exported
+  df_u <- mdf %>% filter(same_sri_name==1) %>%         # Filter the corrected cases
+    select(entidad_ruc,buyer_name_sri,dupe_count) %>%  # Select only interest vars
+    rename(entidad=buyer_name_sri) %>%                 # Rename to match the prior dfs
+    select(entidad,entidad_ruc,dupe_count)             # Reorder to match the prior dfs
+  df_d <- mdf %>% filter(same_sri_name>1) %>%          # Filter the non-corrected cases
+    select(entidad,entidad_ruc,dupe_count)             # Select only interest vars
+  # S4. Export the two dataframes into a list
+  df_list <- list()    # Define the output list
+  df_list[[1]] <- df_u # The corrected, now unique df
+  df_list[[2]] <- df_d # The unable to be corrected, duplicated df
+  
+  return(df_list)
+}  
+  
+  
