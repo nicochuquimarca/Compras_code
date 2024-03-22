@@ -2,15 +2,16 @@
              # Open Purchase Portal data cleansing functions #
 # Objective: Build the functions for the data cleansing procedure 
 # Author  : Nicolás Chuquimarca
-# version1: 2023-09-29 Clean the SERCOP data
-# version2: 2023-11-21 Clean SRI registry data
-# version3: 2024-01-04 Get the tenderers data directly from the API
-# version4: 2024-01-05 Prepare the tenders data before calling the API
-# version5: 2024-03-15 Modify the tenderers function and source the first and second stage mined ocids
-# version6: 2024-03-17 Source the third stage (manual) mined ocids and function to open all the mined ocids
-# version7: 2024-03-18 Unify all the tenderers to the final data
-# version8: 2024-03-19 Put the type of tenderer company
-# version9: 2024-03-20 Get unique name and ruc id for government id
+# version01: 2023-09-29 Clean the SERCOP data
+# version02: 2023-11-21 Clean SRI registry data
+# version03: 2024-01-04 Get the tenderers data directly from the API
+# version04: 2024-01-05 Prepare the tenders data before calling the API
+# version05: 2024-03-15 Modify the tenderers function and source the first and second stage mined ocids
+# version06: 2024-03-17 Source the third stage (manual) mined ocids and function to open all the mined ocids
+# version07: 2024-03-18 Unify all the tenderers to the final data
+# version08: 2024-03-19 Put the type of tenderer company
+# version09: 2024-03-20 Get unique name and ruc id for public entities
+# version10: 2024-03-21 Add the manually matched ruc id for public entities
 
 # Function List
 # Fn1:  clean_file = Cleans a given df from the Open Purchase Portal in xlsx format
@@ -26,7 +27,7 @@
 # Fn11: complex_ocds_tenders = Get the cleaned complex ocids with the tenderers info
 # Fn12: ruc_name_clean = Get the name and ruc id for government entities
 # Fn13: ruc_name_d_sri_clean = Clean the duplicated names by using SRI registry (it returns unique but again duplicated dfs)
-
+# Fn14: manual_ruc_name = Get the manually matched name ruc combinations for public buyers
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
 clean_file <- function(file_name,wd){
@@ -652,5 +653,14 @@ ruc_name_d_sri_clean <- function(df,file_path){
   
   return(df_list)
 }  
-  
-  
+
+
+# Fn14: manual_ruc_name = Get the manually matched name ruc combinations for public buyers
+manual_ruc_name <- function(fpath){
+  # S1. Open the excel file
+  df <- read.xlsx(fpath,sheet="Sheet 1") # xlsx files providing ruc and name
+  # S2. Select the output
+  df <- df %>% select(entidad,entidad_ruc) # Ruc and name columns are enough
+  # S3. Export the df
+  return(df)
+}

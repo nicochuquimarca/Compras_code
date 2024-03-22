@@ -3,7 +3,7 @@
 # Objective    : Clean the transactions between the Ecuadorian government and private companies 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2024-03-18
-# Last date mod: 2024-03-20
+# Last date mod: 2024-03-21
 
 
 # S0: Preamble ----
@@ -20,19 +20,27 @@
 # End of S0 ----
   
 # S1: Prepare ruc_name data from 15-23 to retrieve RUC ids for 12-14 ----
-# Name-ruc 15-23 combinations
-load("./data/final/ocds_ecu_final.Rdata") # Open 2015-2023 data
-df_list <- ruc_name_clean(ocds_ecu_new)   # Get names and Ruc
-ruc_name_u <- df_list[[1]]                # Unique name-ruc
-ruc_name_d <- df_list[[2]]                # Non-unique name-ruc
-# Handle duplicates
-file_path <- "./data/raw/Kapak/ocds_ruc_name_duplicates.xlsx" # xlsx file to check the non-unique name-ruc
-df_list <- ruc_name_d_sri_clean(ruc_name_d,file_path)
-ruc_name_d_corrected  <- df_list[[1]]
-ruc_name_d_ncorrected <- df_list[[2]]
-ruc_name_u <- rbind(ruc_name_u,ruc_name_d_corrected)
-rm(df_list,ruc_name_d,ruc_name_d_corrected) # Remove nonuseful objects
-# End of S1
+  # S1.0  2015-2023 information on name and Ruc ids
+  load("./data/final/ocds_ecu_final.Rdata") # Open 2015-2023 data
+  df_list <- ruc_name_clean(ocds_ecu_new)   # Get names and Ruc
+  ruc_name_u <- df_list[[1]]                # Unique name-ruc
+  ruc_name_d <- df_list[[2]]                # Non-unique name-ruc
+  # S1.1 Handle name-ruc duplicates
+  dup_fpath <- "./data/raw/Kapak/ocds_ruc_name_dup.xlsx" # Check the non-unique name-ruc
+  df_list <- ruc_name_d_sri_clean(ruc_name_d,dup_fpath)  # Function that 
+  ruc_name_d_corrected  <- df_list[[1]]
+  ruc_name_d_ncorrected <- df_list[[2]]
+  # S2.2 Insert the manually searched name-ruc combinations
+  man_fpath  <- "./data/raw/Kapak/publ_ruc_name_man.xlsx" # Manually ruc name assignations
+  ruc_name_m <- manual_ruc_name(man_fpath)
+  # S2.3 Merge the revised unique name-ruc combinations
+  ruc_name_u <- ruc_name_u %>% select(-c(dupe_count)) # Remove non-necessary column
+  ruc_name_d_corrected <- ruc_name_d_corrected %>%    # Remove non-necessary column
+                          select(-c(dupe_count))      # Remove non-necessary column
+  ruc_name_u <- rbind(ruc_name_u,ruc_name_d_corrected,ruc_name_m) # Append vertically
+  rm(df_list,ruc_name_d,ruc_name_d_corrected,ruc_name_m)          # Remove prior objects
+# End of S1 ----
+  
   
 # S1: SIE 2012-2014
 file_path  <- "./data/raw/Kapak/02_adjudicaciones de procesos sie finalizados.csv" # File path
@@ -42,33 +50,11 @@ adj_sie_fin <- read.csv(file_path,header = T)  # Open SIE 2012-2014
 ## Clean this mess when we have all the RUCS manually searched 
 
 # Do the merge
-ruc_name_u <- ruc_name_u %>% select(-c(dupe_count))
 sie_fin <- merge(adj_sie_fin,ruc_name_u,
               by="entidad",all.x=T)
-# Split into the cases that are done and the pending ones
-sie_fin_done    <- sie_fin %>% filter(!is.na(entidad_ruc))
-sie_fin_pending <- sie_fin %>% filter(is.na(entidad_ruc))
-# For the pending ones, check cases that will be needed to be revises process by process
-
-sie_fin_pending_en <- sie_fin_pending %>% select(entidad) %>% unique() %>%
-                      mutate(ind=1)
-
-ppcheck <- merge(ruc_name_d_ncorrected,sie_fin_pending_en,
-                 by="entidad",all.x=T)
-ppcheck2 <- ppcheck %>% filter(!is.na(ind)) %>% select(entidad,ind) %>% unique()
-sie_fin_pending_en2 <- merge(sie_fin_pending_en,ppcheck2,
-                             by="entidad",all.x=T)
-
-
-toexp <- sie_fin_pending_en2 %>% filter(is.na(ind.y))
 
 
 
-
-
-
-
-adj_sie_fin2 <- merge(adj_sie_fin,ocds_ecu_rn,by="entidad",all.x = T)
 
 adj_sie_fin_nulls <- adj_sie_fin2 %>% filter(is.na(entidad_ruc))
 
