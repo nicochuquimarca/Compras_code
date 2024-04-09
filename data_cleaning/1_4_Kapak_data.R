@@ -3,7 +3,7 @@
 # Objective    : Clean the transactions between the Ecuadorian government and private companies 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2024-03-18
-# Last date mod: 2024-03-21
+# Last date mod: 2024-04-09
 
 
 # S0: Preamble ----
@@ -19,6 +19,7 @@
   rm(packs,global_wd,scp)
 # End of S0 ----
   
+
 # S1: Prepare ruc_name data from 15-23 to retrieve RUC ids for 12-14 ----
   # S1.0  2015-2023 information on name and Ruc ids
   load("./data/final/ocds_ecu_final.Rdata") # Open 2015-2023 data
@@ -41,57 +42,16 @@
   rm(df_list,ruc_name_d,ruc_name_d_corrected,ruc_name_m)          # Remove prior objects
 # End of S1 ----
   
+
+# S2: Put the buyers RUC forthe SIE 2012-2014
+  # S2.0 Open the SIE data
+  file_path  <- "./data/raw/Kapak/02_adjudicaciones de procesos sie finalizados.csv" # File path
+  adj_sie_fin <- read.csv(file_path,header = T)  # Open the file
+  # S2.1 Do a left join to get the RUC
+  sie_fin <- merge(adj_sie_fin,ruc_name_u,by="entidad",all.x=T)
+# End of S2 ----
   
-# S1: SIE 2012-2014
-file_path  <- "./data/raw/Kapak/02_adjudicaciones de procesos sie finalizados.csv" # File path
-adj_sie_fin <- read.csv(file_path,header = T)  # Open SIE 2012-2014
-
-
-## Clean this mess when we have all the RUCS manually searched 
-
-# Do the merge
-sie_fin <- merge(adj_sie_fin,ruc_name_u,
-              by="entidad",all.x=T)
-
-
-
-
-adj_sie_fin_nulls <- adj_sie_fin2 %>% filter(is.na(entidad_ruc))
-
-# Share to Mara
-adj_sie_fin_ent_rucs <- adj_sie_fin2 %>% select(entidad,entidad_ruc) %>% unique()
-write.csv(adj_sie_fin_ent_rucs,"./data/raw/Kapak/02_adjudicaciones de procesos sie finalizados_rucs.csv",
-          row.names = F)
-
-# Write the complete database to dta and R formats
-outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/sie1214"
-save(adj_sie_fin2, file=paste0(outpth,".Rdata")) # R format
-
-
-# 03 Información sobre adjudicaciones de procesos GEN - Publicación
-file_path  <- "./data/raw/Kapak/03_adjudicaciones de procesos pub finalizados.csv"
-adj_pub_fin <- read.csv(file_path,header = T)
-adj_pub_fin2 <- merge(adj_pub_fin,ocds_ecu_rn,by="entidad",all.x = T)
-# Write the complete database to dta and R formats
-outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/pub1214"
-save(adj_sie_fin2, file=paste0(outpth,".Rdata")) # R format
-
-
-
-
-
-# 04 Información sobre adjudicaciones de procesos GEN - Empresas Públicas, Mercantiles y Subsidiarias
-file_path  <- "./data/raw/Kapak/04_adjudicaciones de procesos emps finalizados.csv"
-adj_emps_fin <- read.csv(file_path,header = T)
-
-# 05 Participantes de procesos de subasta SIE con estado Finalizado
-file_path  <- "./data/raw/Kapak/05_participantes procesos sie finalizados.csv"
-part_sie_fin <- read.csv(file_path,header = T, sep = ";")
-
-# 06 Participantes de procesos de subasta SIE sin discriminar estado
-file_path  <- "./data/raw/Kapak/06_participantes procesos sie.csv"
-part_sie <- read.csv(file_path,header = T, sep = ";")
-
-other_estados <- part_sie %>% select(estado_del_proceso) %>% unique()
-
-
+# S3: Share with Kapak team ----
+  write.csv(sie_fin,"./data/raw/Kapak/02_adjudicaciones de procesos sie finalizados_rucs.csv",
+            row.names = F)
+# End of S3 ----
