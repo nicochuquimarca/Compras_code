@@ -7,6 +7,7 @@ Author: Nicolás Chuquimarca, under the guidance of Wladimir Zanoni
 Objective: Central script that produces the shared files with USFQ team (Sara, Carlos and Diego)
 version 0.1, 2023-11-09: First share script draft
 version 1.0, 2024-03-19: Re-organize, optimize and document the shared files
+version 1.1, 2024-04-05: Share a new variable named states_contract
 * Pending Job: Label the variables
 */
 
@@ -42,10 +43,15 @@ di "End of ocds_ecu_final SHARED FILE"
 	use "data\final\ocds_ecu_final.dta", clear   // Contains winners and losers
 	* Create variables, label vars and trim the data
 	****** LABELS NICO, LABELS **********
-	gen year = substr(award_year,1,4) // Create year variable
-	keep year supplier_id2            // Keep only year and ruc
-	duplicates drop                   // Delete duplicates
-	rename supplier_id2 FirmsID       // rename variable to match Sara dta
+	keep if tenderer_winner == "winner"
+	gen year = substr(award_year,1,4)    // Create year variable
+	gen num_contracts = 1
+	//bysort supplier_id2: egen num_contracts = sum(ones)
+	collapse (sum) award_amount num_contracts, by(year supplier_id2)
+	keep year supplier_id2 award_amount num_contracts         // Keep only year and ruc
+	duplicates drop                    // Delete duplicates
+	rename supplier_id2 FirmsID        // rename variable to match Sara dta
+	rename award_amount states_contract // Change the name
 	* Save the shared file
 	save "$dataout\winners_rucs_years.dta",replace // save the final shared file
 	
@@ -53,7 +59,7 @@ di "End of ocds_ecu_final SHARED FILE"
 	* Open winners_rucs_years 
 	use "$dataout\winners_rucs_years.dta", clear // Contains winners in the 15-23 time span
 	tempfile winners                             // Declare a temp-file
-	drop year									 // Stay only with the supplier id
+	drop year states_contract					 // Stay only with the supplier id
 	duplicates drop						         // Remove duplicates
 	save `winners'								 // Store the tempfile
 	* Open the suppliers_clean dataset

@@ -4,7 +4,6 @@
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2024-01-03
 # Last date mod: 2024-03-15
-# Pending job  : For the cleaned tenderers, do a check for the number of tenderers
 
 # S0: Preamble ----
 # Packages, wd setup, functions calls, and parallel setup (ps)
