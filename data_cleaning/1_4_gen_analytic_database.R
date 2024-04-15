@@ -3,7 +3,7 @@
 # Objective    : Clean the transactions between the Ecuadorian government and private companies 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2024-01-24
-# Last date mod: 2024-03-19
+# Last date mod: 2024-04-10
 
 # S0: Preamble ----
   # S0.1: Package setup
@@ -28,11 +28,18 @@ two_way_tenderers_test(stenderers_total,complex_tenders)
 rm(complex_tenders)
 # End of S1 ----
 
-# S2: Create the final dataframe and save it----
+# S2: Bind the simple and the complex tenderers data frame ----
 simple_tenders <- separate_ocds_df(ocds_ecu,stenderers_total,type="simple",0)
 complex_tenders <- complex_ocds_tenders_df(ocds_ecu,stenderers_total,type="complex",2)
 ocds_ecu_new <- rbind(simple_tenders,complex_tenders)
+# End of S2 ----
+
+# S3: Open the SIE 12-14 and bind with the prior data ----
+load("data/final/sie_1214.Rdata") 
+ocds_ecu_new <- rbind(ocds_ecu_new,sie_fin)
+# End of S3 ----
+
+# S3: Save the final data frame
 save(ocds_ecu_new, file = "./data/final/ocds_ecu_final.Rdata") # R format
 write_dta(ocds_ecu_new,"./data/final/ocds_ecu_final.dta")   # Stata format
-
 # End of S2, end of file ----

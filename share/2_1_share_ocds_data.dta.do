@@ -59,7 +59,7 @@ di "End of ocds_ecu_final SHARED FILE"
 	* Open winners_rucs_years 
 	use "$dataout\winners_rucs_years.dta", clear // Contains winners in the 15-23 time span
 	tempfile winners                             // Declare a temp-file
-	drop year states_contract					 // Stay only with the supplier id
+	drop year states_contract num_contracts		 // Stay only with the supplier id
 	duplicates drop						         // Remove duplicates
 	save `winners'								 // Store the tempfile
 	* Open the suppliers_clean dataset

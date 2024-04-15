@@ -3,7 +3,7 @@
 # Objective    : Clean the transactions between the Ecuadorian government and private companies 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2023-09-04
-# Last date mod: 2024-03-15
+# Last date mod: 2024-04-12
 
 # S0: Preamble ----
 # S0.1: Package setup
@@ -39,17 +39,18 @@
   sri_reg <- foreach(f=files,.packages = c("tidyverse","readxl"),.combine = "rbind") %dopar% {
     a <- clean_sri_file(f,wd)
   }
-  # S1.3 Merge OCDS and SRI data and do some clean
-  # Pending job: Do this correctly
+  # S1.3 SRI registry for the suppliers
+  
+  
+  # S1.3 Merge OCDS and SRI data for the buyers
   ocds_ecu_dup <- ocds_ecu %>% select(buyer_id2,buyer_name) %>% 
                   unique() %>% get_dupes(buyer_id2) %>% 
                   select(-buyer_name) %>% unique()
-  #ocds_ecu <- merge(ocds_ecu,ocds_ecu_dup,by="buyer_id2",all.x=T)
   ocds_ecu <- merge(ocds_ecu,sri_reg,by="buyer_id2",all.x=T)
-  #  ocds_ecu <- ocds_ecu %>%
-  #              mutate(buyer_name=ifelse(dupe_count>1,buyer_name2,buyer_name)) %>%
-  #              select(-c(dupe_count,buyer_name2))
- # Performance check
+  
+  
+  
+  # Performance check
  endtime <- Sys.time()
  print("OCDS and SRI data clean!")
  print(endtime-starttime)
@@ -70,3 +71,44 @@ ocds_ecu$tender_description <- gsub(":", "", ocds_ecu$tender_description)
 outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/ocds_ecu"
 save(ocds_ecu, file = paste0(outpth,".Rdata")) # R format
 # end of file
+
+
+# Check the merge for the CIIU of the buyers
+x <- ocds_ecu
+y <- sri_reg %>% rename(supplier_id2=buyer_id2,
+                        supplier_name2=buyer_name2,
+                        supplier_ciiu=buyer_ciiu,
+                        supplier_econ_activity=buyer_econ_activity)
+x <- merge(x,y,by="supplier_id2",all.x=T)
+
+
+non_missing_supp_ciiu <- x %>% filter(!is.na(supplier_ciiu)) %>% 
+  select(supplier_id,supplier_id2,supplier_name,
+         supplier_type_company,supplier_type,
+         supplier_type_id,supplier_ciiu,
+         supplier_econ_activity) %>% unique()
+
+missing_supp_ciiu <- x %>% filter(is.na(supplier_ciiu)) %>% 
+                     select(supplier_id,supplier_id2,supplier_name,
+                            supplier_type_company,supplier_type,
+                            supplier_type_id,supplier_ciiu,
+                            supplier_econ_activity) %>% unique()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

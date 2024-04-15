@@ -3,7 +3,7 @@
 # Objective    : Clean the transactions between the Ecuadorian government and private companies 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2024-03-18
-# Last date mod: 2024-04-09
+# Last date mod: 2024-04-10
 
 
 # S0: Preamble ----
@@ -11,12 +11,16 @@
   packs <- list("dplyr","tidyr","jsonlite","foreach","data.table","doSNOW",
                 "parallel","foreign","haven","janitor","openxlsx")  # Declare packages
   lapply(packs,library, character.only=T)                           # Call packages
-  # S0.2: Set the wd, call the source code, and clean some prior paths
+  # S0.2: Parallel setup
+  n.cores <- parallel::detectCores() - 1
+  my.cluster <- parallel::makeCluster(n.cores, type = "PSOCK")
+  registerDoSNOW(my.cluster)
+  # S0.3: Set the wd, call the source code, and clean some prior paths
   global_wd <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador"
   setwd(global_wd)
   scp <- "./Compras_code/source_code/cleandata_fns.R"
   source(scp)
-  rm(packs,global_wd,scp)
+  rm(packs,scp)
 # End of S0 ----
   
 
@@ -55,3 +59,27 @@
   write.csv(sie_fin,"./data/raw/Kapak/02_adjudicaciones de procesos sie finalizados_rucs.csv",
             row.names = F)
 # End of S3 ----
+
+# S4: Input the CIIU and Econ Activity (SRI registry) and format the final df
+  # S4.0 Remove non-necessary objects 
+  rm(ruc_name_u,ruc_name_d_ncorrected,ocds_ecu_new,adj_sie_fin) # Remove non-necessary things
+  # S4.1 Clean the SRI registry
+  srir_ddir <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/raw/catastro_sri" # SRI registry data 
+  setwd(srir_ddir)          # Temporary wd change
+  files <- list.files(".")  # List all the files (fn input)
+  wd    <- getwd()          # Data main folder as wd (fn input)
+  sri_reg <- foreach(f=files,.packages = c("tidyverse","readxl"),.combine = "rbind") %dopar% {
+    a <- clean_sri_file(f,wd)
+  }
+  sri_reg <- sri_reg %>% select(-c(buyer_name2))
+  setwd(global_wd) # Return to the previous wd
+  # S4.2 Prepare the public procurement data, do the left join and format
+  sie_fin <- format_kapak_sie_12_14_01(sie_fin) # Format the data
+  sie_fin <- merge(sie_fin,sri_reg,by="buyer_id2",all.x=T) # Do the left join
+  sie_fin  <- format_kapak_sie_12_14_02(sie_fin)
+# End of S4 ----
+    
+# S5: Save the final data frame ----
+  outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/sie_1214"
+  save(sie_fin, file = paste0(outpth,".Rdata")) # R format
+# End of S5, end of file -----

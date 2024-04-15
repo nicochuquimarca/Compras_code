@@ -12,6 +12,7 @@
 # version08: 2024-03-19 Put the type of tenderer company
 # version09: 2024-03-20 Get unique name and ruc id for public entities
 # version10: 2024-03-21 Add the manually matched ruc id for public entities
+# version11: 2021-04-10 Add the Kapak cleaning process
 
 # Function List
 # Fn1:  clean_file = Cleans a given df from the Open Purchase Portal in xlsx format
@@ -28,6 +29,8 @@
 # Fn12: ruc_name_clean = Get the name and ruc id for government entities
 # Fn13: ruc_name_d_sri_clean = Clean the duplicated names by using SRI registry (it returns unique but again duplicated dfs)
 # Fn14: manual_ruc_name = Get the manually matched name ruc combinations for public buyers
+# Fn15: format_kapak_sie_12_14_01 = Format the 2012-2014 Subasta Inversa Electrónica Information provided by the Kapak team
+# Fn16: format_kapak_sie_12_14_02 = Format the 2012-2014 Subasta Inversa Electrónic Information (seect vars)
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
 clean_file <- function(file_name,wd){
@@ -663,4 +666,99 @@ manual_ruc_name <- function(fpath){
   df <- df %>% select(entidad,entidad_ruc) # Ruc and name columns are enough
   # S3. Export the df
   return(df)
+}
+
+# Fn15: format_kapak_sie_12_14_02 = Format the 2012-2014 Subasta Inversa Electrónica Information provided by the Kapak team
+format_kapak_sie_12_14_01 <- function(df){
+  # S0. Get the proper firms ID for some records
+  file_path <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/raw/Kapak/supc_ruc_name_corr.xlsx"
+  df_xlsx  <- read.xlsx(file_path,sheet="Hoja1") # Open the file with the corrected IDs (ruc) 
+  df_xlsx  <- df_xlsx %>%                        # Select the prior ruc and the corrected ruc 
+    select(ruc_del_adjudicatario,ruc_corregido) %>% # Select the prior ruc and the corrected ruc 
+    mutate(indicator=1)                          # Input an indicator var
+  fdf <- merge(df,df_xlsx,by="ruc_del_adjudicatario",all.x = T) # Left-join to get the corrected ruc
+  # S1. Create vars and format names
+  fdf <- fdf %>%                                 # Call the df
+    mutate(ruc_del_adjudicatario=ifelse(is.na(indicator),      # Indicates the ruc is correct
+                                        ruc_del_adjudicatario, # Not change the correct rucs
+                                        ruc_corregido)) %>%    # Input the proper id (for the incorrect ones)
+    mutate(ruc_nn=grepl("\\D",ruc_del_adjudicatario),          # ID with non-numeric characters
+           ruc_nc=nchar(ruc_del_adjudicatario)) %>%            # ID length
+    rename(buyer_name=entidad,tender_description=descripcion,  # Change names
+           buyer_name=entidad,                                 # Change names
+           supplier_name=nombre_del_adjudicatario) %>%         # Change names
+    mutate(award_date=as.Date(fecha_de_adjudicacion),          # Date from string to date format
+           award_amount=as.numeric(gsub(",", "",monto_de_adjudicacion))) %>% # Award amount from string to number format 
+    mutate(ocid= paste0("ocds-5wno2w-",codigo),                # Unique public procurement process id (Add text to meet format for other years)
+           release_id=paste0(codigo,"-2024-03-01T00:00:00.000Z"), # Add text to meet format for other years 
+           award_yearmonth=substring(fecha_de_adjudicacion,1,7),  # Year - Month in string format 
+           tender_id = codigo,tender_title=codigo,             # String variable to meet format
+           tender_status="complete",                           # String variable to meet format
+           tender_numberofcompetitors=NA,                      # Null since idk the number of competitors (this remain as pending work)
+           buyer_id=paste0("EC-RUC-",entidad_ruc,"-0000"),     # Add text to meet format for other years
+           buyer_type_id = "RUC",                              # String variable to meet format  
+           procurementMethod="open",                           # String variable to meet format
+           procurementMethodDetails="Subasta Inversa Electrónica", # String variable to meet format
+           mainProcurementCategory=NA,                         # Null since idk if the process is a good or service (this remain as pending work) 
+           supplier_id=ifelse(ruc_nn==T,                       # Test non-numeric characters  
+                              paste0("ID-",ruc_del_adjudicatario,"-0000"), # IDs with characters --> ID-XXX-0000
+                       ifelse(ruc_nc!=13,                      # Test length != 13 characters
+                              paste0("ID-",ruc_del_adjudicatario,"-0000"), # IDS with nchar!=13  --> ID-XXX-0000 
+                              paste0("EC-RUC-",ruc_del_adjudicatario,"-0000"))), # All other IDs --> RUC-XXX-0000
+           supplier_id2=ruc_del_adjudicatario,                 # Supplier ID
+           supplier_type_id=ifelse(ruc_nn==T,"ID",             # IDs with characters --> ID
+                            ifelse(ruc_nc!=13,"ID",            # IDS with nchar!=13  --> ID
+                                          "RUC")),             # All other IDs       --> RUC
+           supplier_type=ifelse(ruc_nn==T,"Foreign",           # IDs with characters --> Foreign
+                         ifelse(ruc_nc!=13,"Foreign",          # IDS with nchar!=13  --> Foreign
+                                       "Domestic"))) %>%       # All other IDs       --> Domestic
+    mutate(supplier_type_company=ifelse(supplier_type=="Foreign",supplier_type, # Foreign supplier --> Foreign
+                                 ifelse(supplier_type=="Domestic" &     # Test Domestic supplier
+                                        nchar(supplier_id2)==13 &       # Test RUC has 13 characters
+                                        substr(supplier_id2,3,3)=="9",  # Test the 3rd char = 9
+                                        "Legal Entity",                 # Domestic & RUC 13 chars & 3rd char == 9 --> Legal Entity
+                                 ifelse(supplier_type=="Domestic" &     # Test Domestic supplier
+                                        nchar(supplier_id2)==13 &       # Test RUC has 13 characters
+                                        substr(supplier_id2,3,3)=="6",  # Test the 3rd char = 6    
+                                        "State-own",                    # Domestic & RUC 13 chars & 3rd char == 6 --> State-own
+                                 ifelse(supplier_type=="Domestic" &     # Test Domestic supplier
+                                        nchar(supplier_id2)==13 &       # Test RUC has 13 characters
+                                        substr(supplier_id2,3,3)!="9" & # Test the 3rd char != 9
+                                        substr(supplier_id2,3,3)!="6",  # Test the 3rd char != 6 
+                                        "Natural Person","Other type")))), # Domestic & RUC 13 chars & 3rd char != 6 & 9 --> Natural Person, Other otherwise
+           category="subasta_inversa_electronica",                      # Category name
+           file_name="02_adjudicaciones de procesos sie finalizados_rucs.csv", # File name (information origin)
+           file_published_date=as.Date("2024-03-03")) %>%               # File date
+    mutate(tenderer_id=supplier_id, tenderer_name=supplier_name,        # String variable to meet format
+           tenderer_type_id=supplier_type_id,                           # String variable to meet format
+           tenderer_id2=supplier_id2,tenderer_type=supplier_type,       # String variable to meet format
+           tenderers_num=NA,tenderer_winner="winner",                   # String variable to meet format
+           tenderer_type_company=supplier_type_company) %>%             # String variable to meet format
+    rename(award_id=codigo,buyer_id2=entidad_ruc)                       # Change names
+  # S2. Export the df
+  return(fdf)
+}
+
+# Fn16: format_kapak_sie_12_14_02 = Format the 2012-2014 Subasta Inversa Electrónic Information (seect vars)
+format_kapak_sie_12_14_02 <- function(df){
+  fdf <- df %>% select(ocid,award_id,                                               # Select variables
+         release_id,award_date,                                       # Select variables
+         award_yearmonth,award_amount,                                # Select variables
+         tender_id,tender_title,                                      # Select variables
+         tender_status,tender_description,                            # Select variables
+         tender_numberofcompetitors,buyer_id,                         # Select variables
+         buyer_id2,buyer_type_id,                                     # Select variables
+         buyer_name,buyer_ciiu,                                       # Select variables
+         buyer_econ_activity,procurementMethod,                       # Select variables
+         procurementMethodDetails,mainProcurementCategory,            # Select variables
+         supplier_id,supplier_id2,                                    # Select variables
+         supplier_type_id,supplier_type,                              # Select variables
+         supplier_name,supplier_type_company,                         # Select variables
+         category,file_name,                                          # Select variables
+         file_published_date,tenderer_id,                             # Select variables
+         tenderer_name,tenderer_type_id,                              # Select variables
+         tenderer_id2,tenderer_type,                                  # Select variables
+         tenderers_num,tenderer_winner,                               # Select variables
+         tenderer_type_company)                                       # Select variables
+  return(fdf)
 }
