@@ -8,7 +8,7 @@ Objective: Central script that produces the shared files with USFQ team (Sara, C
 version 0.1, 2023-11-09: First share script draft
 version 1.0, 2024-03-19: Re-organize, optimize and document the shared files
 version 1.1, 2024-04-05: Share a new variable named states_contract
-* Pending Job: Label the variables
+version 1.2, 2024-04-15: Update the script given that SIE 12-14 data was binded
 */
 
 ***************************** SET STATA ****************************************
@@ -29,7 +29,7 @@ di "End of SET STATA section"
 	* Open the final dataset
 	use "data\final\ocds_ecu_final.dta", clear  // Contains winners and losers
 	* Label vars and do some variable trimming
-	****** LABELS NICO, LABELS **********
+	do "Compras_code/source_code/ocds_ecu_final_labels.do"
 	drop file_name file_published_date          // Remove two variables
 	* Save the shared file
 	save "$dataout\ocds_ecu_final.dta", replace // Save the file
@@ -42,11 +42,10 @@ di "End of ocds_ecu_final SHARED FILE"
 	* Open the final dataset
 	use "data\final\ocds_ecu_final.dta", clear   // Contains winners and losers
 	* Create variables, label vars and trim the data
-	****** LABELS NICO, LABELS **********
+	do "Compras_code/source_code/ocds_ecu_final_labels.do"
 	keep if tenderer_winner == "winner"
 	gen year = substr(award_year,1,4)    // Create year variable
 	gen num_contracts = 1
-	//bysort supplier_id2: egen num_contracts = sum(ones)
 	collapse (sum) award_amount num_contracts, by(year supplier_id2)
 	keep year supplier_id2 award_amount num_contracts         // Keep only year and ruc
 	duplicates drop                    // Delete duplicates
@@ -57,8 +56,10 @@ di "End of ocds_ecu_final SHARED FILE"
 	
 	** other_years
 	* Open winners_rucs_years 
-	use "$dataout\winners_rucs_years.dta", clear // Contains winners in the 15-23 time span
+	use "$dataout\winners_rucs_years.dta", clear // Contains winners in the 15-23 time span for all ocds types and 12-14 for SIE
 	tempfile winners                             // Declare a temp-file
+	drop if year=="2012" | ///					 // Keep only 2015-2023 time span obs
+			year=="2013" | year=="2014"			 // Keep only 2015-2023 time span obs
 	drop year states_contract num_contracts		 // Stay only with the supplier id
 	duplicates drop						         // Remove duplicates
 	save `winners'								 // Store the tempfile

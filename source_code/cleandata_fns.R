@@ -12,7 +12,8 @@
 # version08: 2024-03-19 Put the type of tenderer company
 # version09: 2024-03-20 Get unique name and ruc id for public entities
 # version10: 2024-03-21 Add the manually matched ruc id for public entities
-# version11: 2021-04-10 Add the Kapak cleaning process
+# version11: 2024-04-10 Add the Kapak cleaning process
+# version12: 2024-04-15 Add CIUU and econ activity for suppliers and tenderers
 
 # Function List
 # Fn1:  clean_file = Cleans a given df from the Open Purchase Portal in xlsx format
@@ -31,6 +32,7 @@
 # Fn14: manual_ruc_name = Get the manually matched name ruc combinations for public buyers
 # Fn15: format_kapak_sie_12_14_01 = Format the 2012-2014 Subasta Inversa Electrónica Information provided by the Kapak team
 # Fn16: format_kapak_sie_12_14_02 = Format the 2012-2014 Subasta Inversa Electrónic Information (seect vars)
+# Fn17: sri_supp_tend_clean = Format the names to put ciiu and econ activity to suppliers and tenders
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
 clean_file <- function(file_name,wd){
@@ -741,24 +743,53 @@ format_kapak_sie_12_14_01 <- function(df){
 
 # Fn16: format_kapak_sie_12_14_02 = Format the 2012-2014 Subasta Inversa Electrónic Information (seect vars)
 format_kapak_sie_12_14_02 <- function(df){
-  fdf <- df %>% select(ocid,award_id,                                               # Select variables
-         release_id,award_date,                                       # Select variables
-         award_yearmonth,award_amount,                                # Select variables
-         tender_id,tender_title,                                      # Select variables
-         tender_status,tender_description,                            # Select variables
-         tender_numberofcompetitors,buyer_id,                         # Select variables
-         buyer_id2,buyer_type_id,                                     # Select variables
-         buyer_name,buyer_ciiu,                                       # Select variables
-         buyer_econ_activity,procurementMethod,                       # Select variables
-         procurementMethodDetails,mainProcurementCategory,            # Select variables
-         supplier_id,supplier_id2,                                    # Select variables
-         supplier_type_id,supplier_type,                              # Select variables
-         supplier_name,supplier_type_company,                         # Select variables
-         category,file_name,                                          # Select variables
-         file_published_date,tenderer_id,                             # Select variables
-         tenderer_name,tenderer_type_id,                              # Select variables
-         tenderer_id2,tenderer_type,                                  # Select variables
-         tenderers_num,tenderer_winner,                               # Select variables
-         tenderer_type_company)                                       # Select variables
+  fdf <- df %>% select(ocid,award_id,                      # Select variables
+         release_id,award_date,                            # Select variables
+         award_yearmonth,award_amount,                     # Select variables
+         tender_id,tender_title,                           # Select variables
+         tender_status,tender_description,                 # Select variables
+         tender_numberofcompetitors,buyer_id,              # Select variables
+         buyer_id2,buyer_type_id,                          # Select variables
+         buyer_name,buyer_ciiu,                            # Select variables
+         buyer_econ_activity,procurementMethod,            # Select variables
+         procurementMethodDetails,mainProcurementCategory, # Select variables
+         supplier_id,supplier_id2,                         # Select variables
+         supplier_type_id,supplier_type,                   # Select variables
+         supplier_name,supplier_ciiu,                      # Select variables
+         supplier_econ_activity,supplier_type_company,     # Select variables
+         category,file_name,                               # Select variables
+         file_published_date,tenderer_id,                  # Select variables
+         tenderer_name,tenderer_type_id,                   # Select variables
+         tenderer_id2,tenderer_type,                       # Select variables
+         tenderers_num,tenderer_winner,                    # Select variables
+         tenderer_type_company)                            # Select variables
   return(fdf)
+}
+
+# Fn17: sri_supp_tend_clean = Format the names to put ciiu and econ activity to suppliers and tenders
+sri_supp_tend_clean <- function(df,type){
+  # 0 Test the user introduced the correct string
+  if(type %in% c("suppliers","tenderers")){     # True condition
+    # 1. Rename the variables accordingly to the type
+    if(type=="suppliers"){                      # Type == suppliers
+      fdf <- df %>%                             # Call the df
+             rename(supplier_id2=buyer_id2,     # id name change
+                    supplier_name2=buyer_name2, # name change
+                    supplier_ciiu=buyer_ciiu,   # ciiu name change
+                    supplier_econ_activity=buyer_econ_activity) # econ activity name change
+    }                                           # End of type == suppliers
+    if(type=="tenderers"){                      # Type == tenderers
+      fdf <- df %>%                             # Call the df
+        rename(tenderer_id2=buyer_id2,          # id name change
+               tenderer_name2=buyer_name2,      # name change
+               tenderer_ciiu=buyer_ciiu,        # ciiu name change
+               tenderer_econ_activity=buyer_econ_activity) # econ activity name change
+    }                                           # End of type == tenderers 
+    # 2. Return the data frame
+    return(fdf)
+  }
+  # 0 Error message in case the user has wrongly imputed the type
+  else{
+    stop("Error: function only accepts 'suppliers' or 'tenderers' type")
+  }
 }

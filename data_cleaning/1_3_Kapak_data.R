@@ -3,7 +3,7 @@
 # Objective    : Clean the transactions between the Ecuadorian government and private companies 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2024-03-18
-# Last date mod: 2024-04-10
+# Last date mod: 2024-04-15
 
 
 # S0: Preamble ----
@@ -26,8 +26,8 @@
 
 # S1: Prepare ruc_name data from 15-23 to retrieve RUC ids for 12-14 ----
   # S1.0  2015-2023 information on name and Ruc ids
-  load("./data/final/ocds_ecu_final.Rdata") # Open 2015-2023 data
-  df_list <- ruc_name_clean(ocds_ecu_new)   # Get names and Ruc
+  load("./data/final/ocds_ecu.Rdata") # Open 2015-2023 data
+  df_list <- ruc_name_clean(ocds_ecu)   # Get names and Ruc
   ruc_name_u <- df_list[[1]]                # Unique name-ruc
   ruc_name_d <- df_list[[2]]                # Non-unique name-ruc
   # S1.1 Handle name-ruc duplicates
@@ -47,7 +47,7 @@
 # End of S1 ----
   
 
-# S2: Put the buyers RUC forthe SIE 2012-2014
+# S2: Put the buyers RUC for the SIE 2012-2014 data frame
   # S2.0 Open the SIE data
   file_path  <- "./data/raw/Kapak/02_adjudicaciones de procesos sie finalizados.csv" # File path
   adj_sie_fin <- read.csv(file_path,header = T)  # Open the file
@@ -71,11 +71,13 @@
   sri_reg <- foreach(f=files,.packages = c("tidyverse","readxl"),.combine = "rbind") %dopar% {
     a <- clean_sri_file(f,wd)
   }
-  sri_reg <- sri_reg %>% select(-c(buyer_name2))
+  sri_reg_supps <- sri_supp_tend_clean(sri_reg,type="suppliers") # SRI registry for the suppliers
+  #sri_reg <- sri_reg %>% select(-c(buyer_name2))
   setwd(global_wd) # Return to the previous wd
   # S4.2 Prepare the public procurement data, do the left join and format
-  sie_fin <- format_kapak_sie_12_14_01(sie_fin) # Format the data
-  sie_fin <- merge(sie_fin,sri_reg,by="buyer_id2",all.x=T) # Do the left join
+  sie_fin <- format_kapak_sie_12_14_01(sie_fin)               # Format the data
+  sie_fin <- merge(sie_fin,sri_reg,by="buyer_id2",all.x=T)    # Add ciiu to buyers
+  sie_fin <- merge(sie_fin,sri_reg_supps,by="supplier_id2",all.x=T) # Add ciiu to suppliers
   sie_fin  <- format_kapak_sie_12_14_02(sie_fin)
 # End of S4 ----
     
@@ -83,3 +85,36 @@
   outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/sie_1214"
   save(sie_fin, file = paste0(outpth,".Rdata")) # R format
 # End of S5, end of file -----
+  
+  
+  
+  
+  
+  
+  
+  
+  # S1. Open xlsx file with the name as given by the SRI
+  file_path <- "./data/raw/Kapak/ocds_ruc_name_dup.xlsx" # Check the non-unique name-ruc
+  
+  df_xlsx <- read.xlsx(file_path,sheet="Sheet 1") # Open the file
+  # S2. Test that every RUC number from the df is in the xlsx file
+  df_xlsx_t <- df_xlsx %>% select(buyer_id2,buyer_name_sri,same_sri_name) # Stay only with the ruc id and the check column from the xlsx file
+  
+  mdf <- merge(ruc_name_d,df_xlsx_t,                      # Do a left-join based in the ruc id
+               by.x="entidad_ruc",by.y="buyer_id2",all.x=T)
+  tdf <- mdf %>% filter(is.na(same_sri_name)) # Get all the Null values (searching for new cas
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  

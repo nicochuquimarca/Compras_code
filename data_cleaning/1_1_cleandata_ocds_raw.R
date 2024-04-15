@@ -3,7 +3,7 @@
 # Objective    : Clean the transactions between the Ecuadorian government and private companies 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2023-09-04
-# Last date mod: 2024-04-12
+# Last date mod: 2024-04-15
 
 # S0: Preamble ----
 # S0.1: Package setup
@@ -39,17 +39,10 @@
   sri_reg <- foreach(f=files,.packages = c("tidyverse","readxl"),.combine = "rbind") %dopar% {
     a <- clean_sri_file(f,wd)
   }
-  # S1.3 SRI registry for the suppliers
-  
-  
-  # S1.3 Merge OCDS and SRI data for the buyers
-  ocds_ecu_dup <- ocds_ecu %>% select(buyer_id2,buyer_name) %>% 
-                  unique() %>% get_dupes(buyer_id2) %>% 
-                  select(-buyer_name) %>% unique()
-  ocds_ecu <- merge(ocds_ecu,sri_reg,by="buyer_id2",all.x=T)
-  
-  
-  
+  sri_reg_supps <- sri_supp_tend_clean(sri_reg,type="suppliers") # SRI registry for the suppliers
+  # S1.3 Merge OCDS and SRI data for the buyers and suppliers
+  ocds_ecu <- merge(ocds_ecu,sri_reg,      by="buyer_id2",all.x=T) # Adds ciiu to buyers
+  ocds_ecu <- merge(ocds_ecu,sri_reg_supps,by="supplier_id2",all.x=T) # Adds ciiu to suppliers
   # Performance check
  endtime <- Sys.time()
  print("OCDS and SRI data clean!")
@@ -62,7 +55,8 @@ ocds_ecu <- ocds_ecu %>% select(ocid,award_id,release_id,award_date,
          buyer_id,buyer_id2,buyer_type_id,buyer_name,buyer_ciiu,buyer_econ_activity,
          procurementMethod,procurementMethodDetails,mainProcurementCategory,
          supplier_id,supplier_id2, supplier_type_id,supplier_type,supplier_name,
-         supplier_type_company,category,file_name,file_published_date)
+         supplier_ciiu,supplier_econ_activity,supplier_type_company,category,
+         file_name,file_published_date)
 # Get rid of special characters
 ocds_ecu <- ocds_ecu %>% mutate(tender_description=gsub(":","",tender_description))
 ocds_ecu$tender_description <- gsub(":", "", ocds_ecu$tender_description)
@@ -71,44 +65,3 @@ ocds_ecu$tender_description <- gsub(":", "", ocds_ecu$tender_description)
 outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/ocds_ecu"
 save(ocds_ecu, file = paste0(outpth,".Rdata")) # R format
 # end of file
-
-
-# Check the merge for the CIIU of the buyers
-x <- ocds_ecu
-y <- sri_reg %>% rename(supplier_id2=buyer_id2,
-                        supplier_name2=buyer_name2,
-                        supplier_ciiu=buyer_ciiu,
-                        supplier_econ_activity=buyer_econ_activity)
-x <- merge(x,y,by="supplier_id2",all.x=T)
-
-
-non_missing_supp_ciiu <- x %>% filter(!is.na(supplier_ciiu)) %>% 
-  select(supplier_id,supplier_id2,supplier_name,
-         supplier_type_company,supplier_type,
-         supplier_type_id,supplier_ciiu,
-         supplier_econ_activity) %>% unique()
-
-missing_supp_ciiu <- x %>% filter(is.na(supplier_ciiu)) %>% 
-                     select(supplier_id,supplier_id2,supplier_name,
-                            supplier_type_company,supplier_type,
-                            supplier_type_id,supplier_ciiu,
-                            supplier_econ_activity) %>% unique()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
