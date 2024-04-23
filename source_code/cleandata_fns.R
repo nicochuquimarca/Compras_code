@@ -14,6 +14,9 @@
 # version10: 2024-03-21 Add the manually matched ruc id for public entities
 # version11: 2024-04-10 Add the Kapak cleaning process
 # version12: 2024-04-15 Add CIUU and econ activity for suppliers and tenderers
+# version13: 2024-04-16 Format the ocds data frame after inputting the tenderers ciiu and econ activity
+# version14: 2024-04-18 Add the Kapak cleaning process (GEN processes)
+# version15: 2024-04-22 Handle special cases in the GEN processes
 
 # Function List
 # Fn1:  clean_file = Cleans a given df from the Open Purchase Portal in xlsx format
@@ -33,6 +36,9 @@
 # Fn15: format_kapak_sie_12_14_01 = Format the 2012-2014 Subasta Inversa Electrónica Information provided by the Kapak team
 # Fn16: format_kapak_sie_12_14_02 = Format the 2012-2014 Subasta Inversa Electrónic Information (seect vars)
 # Fn17: sri_supp_tend_clean = Format the names to put ciiu and econ activity to suppliers and tenders
+# Fn18: ocds_ecu_format = Format the final dataframes after inputting the ciiu code and economic activity
+# Fn19: format_kapak_sie_12_14_02 = Format the 2012-2014 Giro Especifico de Negocio Information provided by the Kapak team
+# Fn20: df_gen_ruc_name_type = Handles all te cases in which there is no ruc firm id
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
 clean_file <- function(file_name,wd){
@@ -41,9 +47,9 @@ clean_file <- function(file_name,wd){
   # 1. metadata file info
   metadata  <- read_excel(path=paste0(wd,"/",file_name),sheet="Metadata") 
   metadata  <- metadata %>% mutate(file_name=file_name) %>%     # file name as var
-    select(file_name,PublishedDate) %>%              # date and name
-    mutate(PublishedDate=as.Date(PublishedDate),     # File date
-           category=substring(file_name,15,nchar(file_name)-5))# Purchase category
+               select(file_name,PublishedDate) %>%              # date and name
+               mutate(PublishedDate=as.Date(PublishedDate),     # File date
+                      category=substring(file_name,15,nchar(file_name)-5)) # Purchase category
   
   # 2. Awards info
   awards <- read_excel(path=paste0(wd,"/",file_name),sheet="Awards")  # Award data
@@ -61,9 +67,9 @@ clean_file <- function(file_name,wd){
            award_contractPeriod_maxExtentDate=contractPeriod_maxExtentDate,
            award_contractPeriod_durationInDays=contractPeriod_durationInDays)
   # 2.1 Get the date for all the awards, get the release date in case we need it
-  awards_c <- awards %>% filter(!is.na(award_date)) # complete awards
+  awards_c <- awards %>% filter(!is.na(award_date))      # Complete awards
   awards_i <- awards %>% filter(is.na(award_date)) %>%   # Incomplete awards
-    select(-c(award_date))
+              select(-c(award_date))                     # Date will come from another part
   releases <- read_excel(path=paste0(wd,"/",file_name),sheet="Releases") # Releases information
   releases <- releases %>% select(ocid,date) %>% rename(award_date=date)
   awards_i <- merge(awards_i,releases, by.x="ocid", by.y="ocid",all.x=T)
@@ -503,7 +509,7 @@ separate_ocds_df <- function(df,df2,type,num_competitors){
   fdf <- df
   # 0 Test the user introduced the correct string
   if(type %in% c("simple","complex")){    # True condition
-    # 2 Split and format the dataframa with respect to type
+    # 2 Split and format the data frame with respect to type
     # Simple tenders
     if(type == "simple"){
       fdf <- fdf %>% 
@@ -674,13 +680,13 @@ manual_ruc_name <- function(fpath){
 format_kapak_sie_12_14_01 <- function(df){
   # S0. Get the proper firms ID for some records
   file_path <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/raw/Kapak/supc_ruc_name_corr.xlsx"
-  df_xlsx  <- read.xlsx(file_path,sheet="Hoja1") # Open the file with the corrected IDs (ruc) 
-  df_xlsx  <- df_xlsx %>%                        # Select the prior ruc and the corrected ruc 
-    select(ruc_del_adjudicatario,ruc_corregido) %>% # Select the prior ruc and the corrected ruc 
-    mutate(indicator=1)                          # Input an indicator var
+  df_xlsx  <- read.xlsx(file_path,sheet="Hoja1")                # Open the file with the corrected IDs (ruc) 
+  df_xlsx  <- df_xlsx %>%                                       # Select the prior ruc and the corrected ruc 
+    select(ruc_del_adjudicatario,ruc_corregido) %>%             # Select the prior ruc and the corrected ruc 
+    mutate(indicator=1)                                         # Input an indicator var
   fdf <- merge(df,df_xlsx,by="ruc_del_adjudicatario",all.x = T) # Left-join to get the corrected ruc
   # S1. Create vars and format names
-  fdf <- fdf %>%                                 # Call the df
+  fdf <- fdf %>%                                               # Call the df
     mutate(ruc_del_adjudicatario=ifelse(is.na(indicator),      # Indicates the ruc is correct
                                         ruc_del_adjudicatario, # Not change the correct rucs
                                         ruc_corregido)) %>%    # Input the proper id (for the incorrect ones)
@@ -792,4 +798,102 @@ sri_supp_tend_clean <- function(df,type){
   else{
     stop("Error: function only accepts 'suppliers' or 'tenderers' type")
   }
+}
+
+# Fn18 ocds_ecu_format = Format the final dataframes after inputting the ciiu code and economic activity
+ocds_ecu_format <- function(df,sri_df){
+  # S1. Merge the data frame with the sri registry
+  fdf  <- merge(df,sri_df,by="tenderer_id2",all.x=T)
+  # S2. Select the variable order
+  fdf <- fdf %>% select(ocid,award_id,release_id,award_date,award_yearmonth,
+                        award_amount,tender_id,tender_title,tender_status,
+                        tender_description,tender_numberofcompetitors,
+                        buyer_id,buyer_id2,buyer_type_id,buyer_name,buyer_ciiu,
+                        buyer_econ_activity,procurementMethod,
+                        procurementMethodDetails,mainProcurementCategory,
+                        supplier_id,supplier_id2,supplier_type_id,
+                        supplier_type,supplier_name,supplier_ciiu,
+                        supplier_econ_activity,supplier_type_company,
+                        category,file_name,file_published_date,
+                        tenderer_id,tenderer_name,tenderer_ciiu,
+                        tenderer_econ_activity,tenderer_type_id,tenderer_id2,
+                        tenderer_type,tenderers_num,tenderer_winner,
+                        tenderer_type_company)
+  # S3. Sort by award_id
+  fdf <- fdf %>% arrange(award_id)
+  # S4. Return the final data frame
+  return(fdf)
+}
+
+# Fn19: format_kapak_sie_12_14_02 = Format the 2012-2014 Giro Especifico de Negocio Information provided by the Kapak team
+format_kapak_gen_12_14_01 <- function(df){
+  # S0. Get the proper firms ID for some records
+  file_path <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/raw/Kapak/supc_ruc_name_corr.xlsx"
+  df_xlsx  <- read.xlsx(file_path,sheet="Hoja1")                # Open the file with the corrected IDs (ruc) 
+  df_xlsx  <- df_xlsx %>%                                       # Select the prior ruc and the corrected ruc 
+    select(ruc_del_adjudicatario,ruc_corregido) %>%             # Select the prior ruc and the corrected ruc 
+    mutate(indicator=1)                                         # Input an indicator var
+  df <- merge(df,df_xlsx,by="ruc_del_adjudicatario",all.x = T)  # Left-join to get the corrected ruc
+  # S1. Create vars and format names
+  df <- df %>%                                                  # Call the df
+        mutate(ruc_del_adjudicatario=ifelse(is.na(indicator),   # Indicates the ruc is correct
+                                     ruc_del_adjudicatario,     # Not change the correct rucs
+                                     ruc_corregido))  %>%       # Input the proper id (for the incorrect ones)
+        mutate(ruc_nn =grepl("\\D",ruc_del_adjudicatario),      # ID with non-numeric characters
+               ruc_nc =nchar(ruc_del_adjudicatario),            # ID length  
+               name_nc=nchar(nombre_del_adjudicatario))         # Firm name length
+  # S2. Handle missing RUC IDs and names
+  df_01 <- df_gen_ruc_name_type(df=df,type="Complete")          # Complete (Name and RUC)
+  df_02 <- df_gen_ruc_name_type(df=df,type="No RUC, no name")   # No RUC, no name (pending to be dealt with)
+  df_03 <- df_gen_ruc_name_type(df=df,type="No RUC, name")      # No RUC, name (pending to map the pending cases)
+  fdf   <- rbind(df_01,df_02,df_03)                             # Bind all the dfs 
+  #fdf <- df
+  return(fdf)
+}
+
+
+# Fn20: df_gen_ruc_name_type = Handles all te cases in which there is no ruc firm id
+df_gen_ruc_name_type <- function(df,type){
+  # S0. Test the user introduced the correct string
+  if(type %in% c("Complete","No RUC, no name","No RUC, name")){ # True condition start
+    # S1. Filter for all the obs that meet the complete criteria
+    if(type == "Complete"){                          # Type = Complete sub-case start
+       fdf <- df %>% filter(ruc_nc!=0 & name_nc!=0)  # Firm ID and name complete
+    }                                                # Type = Complete sub-case end
+    # S1. Filter for all the obs that meet the No RUC, no name criteria
+    if(type == "No RUC, no name"){                   # Type = No RUC, no name sub-case start
+       fdf <- df %>% filter(ruc_nc==0 & name_nc==0)  # No firm ID and no name
+    }                                                # Type = No RUC, no name sub-case end
+    # S1. Filter for all the obs that meet the No RUC, name criteria
+    if(type == "No RUC, name"){                      # Type = Nor RUC, name sub-case start
+       # S1.1 Search for those who match the name and have a RUC firm ID
+       ldf <- df %>% filter((ruc_nc==0 & name_nc!=0) |    # No firm ID but a name
+                            (is.na(ruc_nc) & name_nc!=0)) # No firm ID but a name
+       rdf <- df %>% filter(ruc_nc!=0 & name_nc!=0) %>% # Get all the ruc & names combinations 
+              select(ruc_del_adjudicatario,          # Ruc and name vars only
+                     nombre_del_adjudicatario) %>%   # Ruc and name vars only
+              unique()                               # Unique combination
+       drdf <- rdf %>%                               # Identify those wit the samename and multiple firms IDs
+               get_dupes(nombre_del_adjudicatario) %>% # Same name multiple firms IDs
+               select(nombre_del_adjudicatario,      # Retrieve name and dup counter only
+                      dupe_count)                    # Retrieve name and dup counter only 
+       rdf <- merge(rdf,drdf,by="nombre_del_adjudicatario",all.x=T) # Left-join to detect multiple ruc-name combinations 
+       rdf <- rdf %>% filter(is.na(dupe_count)) %>%  # Stay only with the unique combinations
+              select(nombre_del_adjudicatario,       # Name and RUC vars only
+                     ruc_del_adjudicatario) %>%      # Name and RUC vars only
+               rename(ruc_del_adjudicatario_corr=ruc_del_adjudicatario) # Rename to make the left-join 
+       mdf <- merge(ldf,rdf,by="nombre_del_adjudicatario",all.x=T)   # Left-join to get the ruc ID for the firms that matched names
+       nom_mdf <- mdf %>% filter(!is.na(ruc_del_adjudicatario_corr)) # Filter the non-missing obs (the ones with a successfull left-join) 
+       nom_mdf <- nom_mdf %>%                        # Call the sucessful df
+                  mutate(ruc_del_adjudicatario=ruc_del_adjudicatario_corr) # Replace the RUC ID
+       m_mdf   <- mdf %>% filter(is.na(ruc_del_adjudicatario_corr))  # Filter the missing obs (the ones who failed the left-join)
+       fdf     <- rbind(nom_mdf,m_mdf)               # Merge the two dfs
+       fdf     <- fdf %>% select(-c(ruc_del_adjudicatario_corr)) # Remove the extra var
+    }                                                # Type = Nor RUC, name sub-case end
+  }                                                  # True condition end
+  else{                                              # False condition, stop if the user inputted this wrong
+    stop("Wrong type input, the function only handles 'Complete',
+         'No RUC, no name' and 'No RUC, name'")
+  }
+  return(fdf) # Return the final data frame
 }

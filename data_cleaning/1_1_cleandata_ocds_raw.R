@@ -13,7 +13,7 @@
   n.cores <- parallel::detectCores() - 1
   my.cluster <- parallel::makeCluster(n.cores, type = "PSOCK")
   registerDoSNOW(my.cluster)
-# S0.3 Set up data paths, working directory and call cource code
+# S0.3 Set up data paths, working directory and call source code
   # Paths
   scod_path <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/Compras_code/source_code/cleandata_fns.R" # Source code paths
   ocds_ddir <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/raw/sercop"                  # OCDS (SERCOP) data
