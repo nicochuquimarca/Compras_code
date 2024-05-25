@@ -3,8 +3,10 @@
 # Objective    : Clean the transactions between the Ecuadorian government and private companies 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2024-01-24
-# Last date mod: 2024-04-10
-# Pending Job  : Create a test that searches for duplicated values of award_id and checks whether those values need to be deleted or not.
+# Last date mod: 2024-05-24
+
+# Pending Job  : Merge the info for tenderers for SIE in the 2012-2014 section
+#                Create a test that searches for duplicated values of award_id and checks whether those values need to be deleted or not.
 
 
 # S0: Preamble ----
@@ -41,9 +43,14 @@ complex_tenders <- complex_ocds_tenders_df(ocds_ecu,stenderers_total,type="compl
 ocds_ecu_new <- rbind(simple_tenders,complex_tenders)
 # End of S2 ----
 
-# S3: Open the SIE 12-14 and bind with the prior data ----
-load("data/final/sie_1214.Rdata") 
-ocds_ecu_new <- rbind(ocds_ecu_new,sie_fin)
+# S3: Open the SIE 12-14 and separate the simple and complex datasets ----
+load("data/final/sie_1214.Rdata")
+sie_simple_tenders  <- separate_ocds_df(sie_fin,stenderers_total,type="simple",0)
+tfp <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/raw/Kapak/sie_participantes_man.xlsx"
+sie_stenderers_total <- sie_get_all_tenders_tenderers(fpath=tfp)
+sie_complex_tenders <- complex_ocds_tenders_df(sie_fin,sie_stenderers_total,type="complex",2)
+sie_fin_complete <- rbind(sie_simple_tenders,sie_complex_tenders)
+ocds_ecu_new <- rbind(ocds_ecu_new,sie_fin_complete)
 # End of S3 ----
 
 # S4: Input the CIIU code and econ activity description to each tenderer ----

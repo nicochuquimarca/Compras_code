@@ -20,6 +20,7 @@
 # version16: 2024-04-23 Answer the question about the differences between SOCE and Kapak data
 # version17: 2024-04-25 Input the distinct level of the ciiu codes for further analysis
 # version18: 2024-04-26 Insert formant and cleaning functions for ocds data
+# version19: 2024-05-24 Add the tenderers information for the SIE 12-14
 
 # Function List
 # Fn1:  clean_file = Cleans a given df from the Open Purchase Portal in xlsx format
@@ -46,6 +47,7 @@
 # Fn22: soce_processes = Open the file inputed by the user
 # Fn23: ciiu_levels = Add the distinct ciiu levels classes and classifications
 # Fn24: format_ocds_ecu = Format the ocds data (to save space)
+# Fn25: sie_get_all_tenders_tenderers  = Prepare the tenderers of the SIE processes in the 12-14 time span
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
 clean_file <- function(file_name,wd){
@@ -600,7 +602,7 @@ complex_ocds_tenders_df <- function(df,df2,type,num_competitors){
     unique() %>% filter(tender_numberofcompetitors>1)      # Get unique values
   nc_vec  <- nc_df$tender_numberofcompetitors[order(nc_df$tender_numberofcompetitors)] # Get the number of competitors in a vector for the loop
   maxiter <- length(nc_vec) # Define the maximum element of the vector
-  # Run the looop
+  # Run the loop
   for (i in 1:maxiter){
     num_competitors <- nc_vec[i] # Get the number of competitors
     user_message <- paste0("Currently working with ocids with ",num_competitors," distinct tenderers \n")
@@ -692,7 +694,16 @@ format_kapak_sie_12_14_01 <- function(df){
     select(ruc_del_adjudicatario,ruc_corregido) %>%             # Select the prior ruc and the corrected ruc 
     mutate(indicator=1)                                         # Input an indicator var
   fdf <- merge(df,df_xlsx,by="ruc_del_adjudicatario",all.x = T) # Left-join to get the corrected ruc
-  # S1. Create vars and format names
+  # S1. Get the number of tenderers for some cases
+  tenderers_fp <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/raw/Kapak/sie_participantes_man.xlsx"
+  tdf_xlsx <- read.xlsx(tenderers_fp,sheet="tenderers") # Open tenderers file
+  tdf_xlsx <- tdf_xlsx %>%                              # Format the df
+              filter(!is.na(tenderer_id2)) %>%          # Filter and get only the proccesses with valid tenderers
+              select(codigo,conteo)        %>%          # Stay with the process code  
+              unique() %>%                              # Unique values
+              rename(tender_numberofcompetitors=conteo) # Rename for the merge 
+  fdf <- merge(fdf,tdf_xlsx,by="codigo",all.x=T)         # Left-join to get the number of competitors 
+  # S2. Create vars and format names
   fdf <- fdf %>%                                               # Call the df
     mutate(ruc_del_adjudicatario=ifelse(is.na(indicator),      # Indicates the ruc is correct
                                         ruc_del_adjudicatario, # Not change the correct rucs
@@ -709,7 +720,7 @@ format_kapak_sie_12_14_01 <- function(df){
            award_yearmonth=substring(fecha_de_adjudicacion,1,7),  # Year - Month in string format 
            tender_id = codigo,tender_title=codigo,             # String variable to meet format
            tender_status="complete",                           # String variable to meet format
-           tender_numberofcompetitors=NA,                      # Null since idk the number of competitors (this remain as pending work)
+           #tender_numberofcompetitors=NA,                     # Null since idk the number of competitors (this remain as pending work)
            buyer_id=paste0("EC-RUC-",entidad_ruc,"-0000"),     # Add text to meet format for other years
            buyer_type_id = "RUC",                              # String variable to meet format  
            procurementMethod="open",                           # String variable to meet format
@@ -744,13 +755,8 @@ format_kapak_sie_12_14_01 <- function(df){
            category="subasta_inversa_electronica",                      # Category name
            file_name="02_adjudicaciones de procesos sie finalizados_rucs.csv", # File name (information origin)
            file_published_date=as.Date("2024-03-03")) %>%               # File date
-    mutate(tenderer_id=supplier_id, tenderer_name=supplier_name,        # String variable to meet format
-           tenderer_type_id=supplier_type_id,                           # String variable to meet format
-           tenderer_id2=supplier_id2,tenderer_type=supplier_type,       # String variable to meet format
-           tenderers_num=NA,tenderer_winner="winner",                   # String variable to meet format
-           tenderer_type_company=supplier_type_company) %>%             # String variable to meet format
     rename(award_id=codigo,buyer_id2=entidad_ruc)                       # Change names
-  # S2. Export the df
+  # S3. Export the df
   return(fdf)
 }
 
@@ -764,8 +770,8 @@ format_kapak_sie_12_14_02 <- function(df){
          tender_numberofcompetitors,buyer_id,                # Select variables
          buyer_id2,buyer_type_id,                            # Select variables
          buyer_name,buyer_ciiu,                              # Select variables
-         buyer_ciiu_section,buyer_ciiu_division,           # Select variables
-         buyer_ciiu_group,buyer_ciiu_class,                # Select variables
+         buyer_ciiu_section,buyer_ciiu_division,             # Select variables
+         buyer_ciiu_group,buyer_ciiu_class,                  # Select variables
          buyer_econ_activity,buyer_ciiu_section_des,         # Select variables
          buyer_ciiu_division_des,buyer_ciiu_group_des,       # Select variables
          buyer_ciiu_class_des, procurementMethod,            # Select variables
@@ -779,11 +785,7 @@ format_kapak_sie_12_14_02 <- function(df){
          supplier_ciiu_division_des,supplier_ciiu_group_des, # Select variables
          supplier_ciiu_class_des,supplier_type_company,      # Select variables
          category,file_name,                                 # Select variables
-         file_published_date,tenderer_id,                    # Select variables
-         tenderer_name,tenderer_type_id,                     # Select variables
-         tenderer_id2,tenderer_type,                         # Select variables
-         tenderers_num,tenderer_winner,                      # Select variables
-         tenderer_type_company)                              # Select variables
+         file_published_date)                              # Select variables
   return(fdf)
 }
 
@@ -1087,4 +1089,28 @@ format_ocds_ecu <- function(df){
   fdf$tender_description <- gsub(":", "", fdf$tender_description)   # Replace a special character
   # S2. Return the final df
   return(fdf)
+}
+
+# Fn25: sie_get_all_tenders_tenderers  = Prepare the tenderers of the SIE processes in the 12-14 time span
+sie_get_all_tenders_tenderers <- function(fpath){
+  # 1. Open the tenderers file
+  tdf <- read.xlsx(fpath,sheet="tenderers") # Open tenderers file
+  # 2. Filter only the clean codes
+  tdf <- tdf %>% filter(!is.na(tenderer_id2))
+  # 3. Put the tenderers id in proper format
+  tdf <- tdf %>%                                               # Select the df
+    mutate(ocid= paste0("ocds-5wno2w-",codigo),                # Create for format purposes
+           tender_id=codigo,                                   # Create for format purposes
+           tenderer_id=paste0("EC-RUC-",tenderer_id2,"-0000"), # Add text to meet format for other years 
+           tenderer_type_id = "RUC",                           # String variable to meet format
+           tenderer_type="Domestic",                           # I only accept domestic suppliers
+           tenderers_num=conteo)                               # Only document supported tenderers
+  # 4. Filter and return the final data frame
+  tdf <- tdf %>%                           # Select the df                   
+    select(ocid,tender_id,tenderer_id,     # Select vars
+           tenderer_name,tenderer_type_id, # Select vars
+           tenderer_id2,tenderer_type,     # Select vars
+           tenderers_num)                  # Select vars
+  # 5. Return the final dataset 
+  return(tdf) 
 }

@@ -52,7 +52,7 @@
 # End of S2 ----
   
 # S3: Input the CIIU and Econ Activity (SRI registry) and format the final df ----
-  rm(ruc_name_d_ncorrected,adj_sie_fin) # Remove non-necessary things
+  #rm(ruc_name_d_ncorrected,adj_sie_fin) # Remove non-necessary things
   # S3.1 Clean the SRI registry
   srir_ddir <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/raw/catastro_sri" # SRI registry data 
   setwd(srir_ddir)            # Temporary wd change
