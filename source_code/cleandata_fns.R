@@ -17,6 +17,9 @@
 # version13: 2024-04-16 Format the ocds data frame after inputting the tenderers ciiu and econ activity
 # version14: 2024-04-18 Add the Kapak cleaning process (GEN processes)
 # version15: 2024-04-22 Handle special cases in the GEN processes
+# version16: 2024-04-23 Answer the question about the differences between SOCE and Kapak data
+# version17: 2024-04-25 Input the distinct level of the ciiu codes for further analysis
+# version18: 2024-04-26 Insert formant and cleaning functions for ocds data
 
 # Function List
 # Fn1:  clean_file = Cleans a given df from the Open Purchase Portal in xlsx format
@@ -39,6 +42,10 @@
 # Fn18: ocds_ecu_format = Format the final dataframes after inputting the ciiu code and economic activity
 # Fn19: format_kapak_sie_12_14_02 = Format the 2012-2014 Giro Especifico de Negocio Information provided by the Kapak team
 # Fn20: df_gen_ruc_name_type = Handles all te cases in which there is no ruc firm id
+# Fn21: soce_list_files = Retrieve all the files in a folder
+# Fn22: soce_processes = Open the file inputed by the user
+# Fn23: ciiu_levels = Add the distinct ciiu levels classes and classifications
+# Fn24: format_ocds_ecu = Format the ocds data (to save space)
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
 clean_file <- function(file_name,wd){
@@ -676,7 +683,7 @@ manual_ruc_name <- function(fpath){
   return(df)
 }
 
-# Fn15: format_kapak_sie_12_14_02 = Format the 2012-2014 Subasta Inversa Electrónica Information provided by the Kapak team
+# Fn15: format_kapak_sie_12_14_01 = Format the 2012-2014 Subasta Inversa Electrónica Information provided by the Kapak team
 format_kapak_sie_12_14_01 <- function(df){
   # S0. Get the proper firms ID for some records
   file_path <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/raw/Kapak/supc_ruc_name_corr.xlsx"
@@ -749,26 +756,34 @@ format_kapak_sie_12_14_01 <- function(df){
 
 # Fn16: format_kapak_sie_12_14_02 = Format the 2012-2014 Subasta Inversa Electrónic Information (seect vars)
 format_kapak_sie_12_14_02 <- function(df){
-  fdf <- df %>% select(ocid,award_id,                      # Select variables
-         release_id,award_date,                            # Select variables
-         award_yearmonth,award_amount,                     # Select variables
-         tender_id,tender_title,                           # Select variables
-         tender_status,tender_description,                 # Select variables
-         tender_numberofcompetitors,buyer_id,              # Select variables
-         buyer_id2,buyer_type_id,                          # Select variables
-         buyer_name,buyer_ciiu,                            # Select variables
-         buyer_econ_activity,procurementMethod,            # Select variables
-         procurementMethodDetails,mainProcurementCategory, # Select variables
-         supplier_id,supplier_id2,                         # Select variables
-         supplier_type_id,supplier_type,                   # Select variables
-         supplier_name,supplier_ciiu,                      # Select variables
-         supplier_econ_activity,supplier_type_company,     # Select variables
-         category,file_name,                               # Select variables
-         file_published_date,tenderer_id,                  # Select variables
-         tenderer_name,tenderer_type_id,                   # Select variables
-         tenderer_id2,tenderer_type,                       # Select variables
-         tenderers_num,tenderer_winner,                    # Select variables
-         tenderer_type_company)                            # Select variables
+  fdf <- df %>% select(ocid,award_id,                        # Select variables
+         release_id,award_date,                              # Select variables
+         award_yearmonth,award_amount,                       # Select variables
+         tender_id,tender_title,                             # Select variables
+         tender_status,tender_description,                   # Select variables
+         tender_numberofcompetitors,buyer_id,                # Select variables
+         buyer_id2,buyer_type_id,                            # Select variables
+         buyer_name,buyer_ciiu,                              # Select variables
+         buyer_ciiu_section,buyer_ciiu_division,           # Select variables
+         buyer_ciiu_group,buyer_ciiu_class,                # Select variables
+         buyer_econ_activity,buyer_ciiu_section_des,         # Select variables
+         buyer_ciiu_division_des,buyer_ciiu_group_des,       # Select variables
+         buyer_ciiu_class_des, procurementMethod,            # Select variables
+         procurementMethodDetails,mainProcurementCategory,   # Select variables
+         supplier_id,supplier_id2,                           # Select variables
+         supplier_type_id,supplier_type,                     # Select variables
+         supplier_name,supplier_ciiu,                        # Select variables
+         supplier_ciiu_section,supplier_ciiu_division,       # Select variables
+         supplier_ciiu_group,supplier_ciiu_class,            # Select variables
+         supplier_econ_activity,supplier_ciiu_section_des,   # Select variables
+         supplier_ciiu_division_des,supplier_ciiu_group_des, # Select variables
+         supplier_ciiu_class_des,supplier_type_company,      # Select variables
+         category,file_name,                                 # Select variables
+         file_published_date,tenderer_id,                    # Select variables
+         tenderer_name,tenderer_type_id,                     # Select variables
+         tenderer_id2,tenderer_type,                         # Select variables
+         tenderers_num,tenderer_winner,                      # Select variables
+         tenderer_type_company)                              # Select variables
   return(fdf)
 }
 
@@ -804,21 +819,42 @@ sri_supp_tend_clean <- function(df,type){
 ocds_ecu_format <- function(df,sri_df){
   # S1. Merge the data frame with the sri registry
   fdf  <- merge(df,sri_df,by="tenderer_id2",all.x=T)
-  # S2. Select the variable order
-  fdf <- fdf %>% select(ocid,award_id,release_id,award_date,award_yearmonth,
-                        award_amount,tender_id,tender_title,tender_status,
-                        tender_description,tender_numberofcompetitors,
-                        buyer_id,buyer_id2,buyer_type_id,buyer_name,buyer_ciiu,
-                        buyer_econ_activity,procurementMethod,
-                        procurementMethodDetails,mainProcurementCategory,
-                        supplier_id,supplier_id2,supplier_type_id,
-                        supplier_type,supplier_name,supplier_ciiu,
-                        supplier_econ_activity,supplier_type_company,
-                        category,file_name,file_published_date,
-                        tenderer_id,tenderer_name,tenderer_ciiu,
-                        tenderer_econ_activity,tenderer_type_id,tenderer_id2,
-                        tenderer_type,tenderers_num,tenderer_winner,
-                        tenderer_type_company)
+  # S2. Input the descriptions of the tenderers
+  fdf <- ciiu_levels(df=fdf,type="tenderers")  # Adds all the ciiu levels
+  # S3. Select the variable order
+  fdf <- fdf %>% select(ocid,award_id,                                    # Select variables
+                        release_id,award_date,                            # Select variables
+                        award_yearmonth,award_amount,                     # Select variables
+                        tender_id,tender_title,                           # Select variables
+                        tender_status,tender_description,                 # Select variables
+                        tender_numberofcompetitors,buyer_id,              # Select variables
+                        buyer_id2,buyer_type_id,                          # Select variables
+                        buyer_name,buyer_ciiu,                            # Select variables
+                        buyer_ciiu_section,buyer_ciiu_division,           # Select variables
+                        buyer_ciiu_group,buyer_ciiu_class,                # Select variables
+                        buyer_econ_activity,buyer_ciiu_section_des,       # Select variables
+                        buyer_ciiu_division_des,buyer_ciiu_group_des,     # Select variables
+                        buyer_ciiu_class_des,procurementMethod,           # Select variables
+                        procurementMethodDetails,mainProcurementCategory, # Select variables
+                        supplier_id,supplier_id2,                         # Select variables
+                        supplier_type_id,supplier_type,                   # Select variables
+                        supplier_name,supplier_ciiu,                      # Select variables
+                        supplier_ciiu_section,supplier_ciiu_division,     # Select variables
+                        supplier_ciiu_group,supplier_ciiu_class,          # Select variables
+                        supplier_econ_activity,supplier_ciiu_section_des, # Select variables
+                        supplier_ciiu_division_des,supplier_ciiu_group_des, # Select variables
+                        supplier_ciiu_class_des,supplier_type_company,    # Select variables
+                        category,file_name,                               # Select variables
+                        file_published_date,tenderer_id,                  # Select variables
+                        tenderer_name,tenderer_ciiu,                      # Select variables
+                        tenderer_ciiu_section,tenderer_ciiu_division,     # Select variables
+                        tenderer_ciiu_group,tenderer_ciiu_class,          # Select variables
+                        tenderer_econ_activity,tenderer_ciiu_section_des, # Select variables
+                        tenderer_ciiu_division_des,tenderer_ciiu_group_des, # Select variables
+                        tenderer_ciiu_class_des,tenderer_type_id,         # Select variables
+                        tenderer_id2,tenderer_type,                       # Select variables
+                        tenderers_num,tenderer_winner,                    # Select variables
+                        tenderer_type_company)                            # Select variables
   # S3. Sort by award_id
   fdf <- fdf %>% arrange(award_id)
   # S4. Return the final data frame
@@ -896,4 +932,159 @@ df_gen_ruc_name_type <- function(df,type){
          'No RUC, no name' and 'No RUC, name'")
   }
   return(fdf) # Return the final data frame
+}
+
+# Fn21: soce_list_files = Retrieve all the files in a folder
+soce_list_files <- function(wd,global_wd){
+  setwd(wd)                 # Set the user input as wd
+  files <- list.files(".")  # List all the files in the folder
+  setwd(global_wd)          # Set back the global wd
+  return(files)             # Return the files names vector
+}
+
+# Fn22: soce_processes = Open the file imputed by the user
+soce_processes <- function(wd,file_path){
+  # S1. Open the file
+  df <- read.csv(file = paste0(wd,"/",file_path),           # Open each csv file
+                 header=T)                                  # Open the csv file
+  # S2. Do some cleaning
+  df <- df %>%                                              # Filter only finished processes
+        filter(Estado.del.Proceso=="\nFinalizada") %>%      # Filter only finished processes
+        mutate(presupuesto=gsub("\\$", "",Presupuesto.Referencial.Total.sin.iva.)) %>% # Delete "$" special character
+        mutate(presupuesto=gsub("\\,", "",presupuesto)) %>% # Delete "," special character
+        mutate(presupuesto=as.numeric(presupuesto))         # String to numeric
+  return(df)                                                # Return the final df
+}
+
+# Fn23: format_kapak_sie_12_14_03 = Format the SIE data to meet specific questions
+format_kapak_sie_12_14_03 <- function(df){
+  # S1. Format vars accordingly to a necessity
+  fdf <- df %>%                                    # Call the df
+    mutate(award_amount=as.numeric(gsub(",", "",monto_de_adjudicacion))) %>% # Award amount from string to number format 
+  return(fdf) # Return the final df
+}
+
+# Fn23: ciiu_levels = Add the distinct ciiu levels classes and classifications
+ciiu_levels <- function(df,type){
+  # 0. Test the user introduced the correct string
+  if(type %in% c("buyers,suppliers","tenderers")){                         # True condition
+     # S1. Open the CIIU codes in all their levels 
+     ciiu_fp   <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/raw/CIIU/CIIU_codes.xlsx" # File path
+     df_ciiu_s <- read.xlsx(ciiu_fp, sheet="section")                      # CIIU section level
+     df_ciiu_d <- read.xlsx(ciiu_fp, sheet="division")                     # CIIU division level
+     df_ciiu_g <- read.xlsx(ciiu_fp, sheet="group")                        # CIIU group level
+     df_ciiu_c <- read.xlsx(ciiu_fp, sheet="class")                        # CIIU class level
+     # S2. Buyers, sellers sub-cases
+     if(type=="buyers,suppliers"){                                         # Buyers,sellers sub-case start
+        # S2.1 Prepare the ciiu df for the merges
+        df_ciiu_s_buyer <- df_ciiu_s %>%                                   # Set the buyers ciiu df
+                           rename(buyer_ciiu_section=ciiu_section,         # Rename the var for the merge
+                                  buyer_ciiu_section_des=ciiu_section_des) # Rename the var for the merge
+        df_ciiu_s_supplier <- df_ciiu_s %>%                                # Set the sellers ciiu df
+                           rename(supplier_ciiu_section=ciiu_section,      # Rename the var for the merge
+                                  supplier_ciiu_section_des=ciiu_section_des) # Rename the var for the merge
+        df_ciiu_d_buyer <- df_ciiu_d %>%                                   # Set the buyers ciiu df
+                           rename(buyer_ciiu_division=ciiu_division,       # Rename the var for the merge
+                                  buyer_ciiu_division_des=ciiu_division_des)  # Rename the var for the merge
+        df_ciiu_d_supplier <- df_ciiu_d %>%                                # Set the sellers ciiu df
+                              rename(supplier_ciiu_division=ciiu_division, # Rename the var for the merge
+                                     supplier_ciiu_division_des=ciiu_division_des) # Rename the var for the merge
+        df_ciiu_g_buyer <- df_ciiu_g %>%                                   # Set the buyers ciiu df
+                           rename(buyer_ciiu_group=ciiu_group,             # Rename the var for the merge
+                                  buyer_ciiu_group_des=ciiu_group_des)     # Rename the var for the merge
+        df_ciiu_g_supplier <- df_ciiu_g %>%                                # Set the sellers ciiu df
+                              rename(supplier_ciiu_group=ciiu_group,       # Rename the var for the merge
+                                     supplier_ciiu_group_des=ciiu_group_des) # Rename the var for the merge
+        df_ciiu_c_buyer <- df_ciiu_c %>%                                   # Set the buyers ciiu df
+                           rename(buyer_ciiu_class=ciiu_class,             # Rename the var for the merge
+                                  buyer_ciiu_class_des=ciiu_class_des)     # Rename the var for the merge
+        df_ciiu_c_supplier <- df_ciiu_c %>%                                # Set the sellers ciiu df
+                              rename(supplier_ciiu_class=ciiu_class,       # Rename the var for the merge
+                                     supplier_ciiu_class_des=ciiu_class_des) # Rename the var for the merge
+        # S2.2 Prepare the ocds df for the merge
+        df <- df %>% mutate(buyer_ciiu_section=substr(buyer_ciiu,1,1),        # Get the first ciiu string for the buyers
+                            buyer_ciiu_division=substr(buyer_ciiu,1,3),       # Get the first three ciiu strings for the buyer
+                            buyer_ciiu_group=substr(buyer_ciiu,1,4),          # Get the first four ciiu strings for the buyer
+                            buyer_ciiu_class=substr(buyer_ciiu,1,5),          # Get the first five ciiu strings for the buyer
+                            supplier_ciiu_section=substr(supplier_ciiu,1,1),  # Get the first ciiu string for the supplier
+                            supplier_ciiu_division=substr(supplier_ciiu,1,3), # Get the first three ciiu strings for the supplier
+                            supplier_ciiu_group=substr(supplier_ciiu,1,4),    # Get the first four ciiu strings for the supplier
+                            supplier_ciiu_class=substr(supplier_ciiu,1,5))    # Get the first five ciiu strings for the buyer
+        # S2.3 Do the merges
+        fdf <- merge(df,df_ciiu_s_buyer     ,by="buyer_ciiu_section"    ,all.x=T) # Merge to get the buyer ciiu's descriptions
+        fdf <- merge(fdf,df_ciiu_s_supplier ,by="supplier_ciiu_section" ,all.x=T) # Merge to get the suppliers ciiu's descriptions
+        fdf <- merge(fdf,df_ciiu_d_buyer    ,by="buyer_ciiu_division"   ,all.x=T) # Merge to get the buyer ciiu's descriptions
+        fdf <- merge(fdf,df_ciiu_d_supplier ,by="supplier_ciiu_division",all.x=T) # Merge to get the suppliers ciiu's descriptions
+        fdf <- merge(fdf,df_ciiu_g_buyer    ,by="buyer_ciiu_group"      ,all.x=T) # Merge to get the buyers ciiu's descriptions
+        fdf <- merge(fdf,df_ciiu_g_supplier ,by="supplier_ciiu_group"   ,all.x=T) # Merge to get the suppliers ciiu's descriptions
+        fdf <- merge(fdf,df_ciiu_c_buyer    ,by="buyer_ciiu_class"      ,all.x=T) # Merge to get the buyers ciiu's descriptions
+        fdf <- merge(fdf,df_ciiu_c_supplier ,by="supplier_ciiu_class"   ,all.x=T) # Merge to get the suppliers ciiu's descriptions
+     } # Buyers,sellers sub-case end
+     # S3. Tenderer sub-case
+    if(type=="tenderers"){ # Tenderer sub-case start
+       # S3.1 Prepare the ciiu df for the merges
+       df_ciiu_s_tenderer <- df_ciiu_s %>%                                        # Set the buyers ciiu df
+                             rename(tenderer_ciiu_section=ciiu_section,           # Rename the var for the merge
+                                    tenderer_ciiu_section_des=ciiu_section_des)   # Rename the var for the merge
+       df_ciiu_d_tenderer <- df_ciiu_d %>%                                        # Set the buyers ciiu df
+                             rename(tenderer_ciiu_division=ciiu_division,         # Rename the var for the merge
+                                    tenderer_ciiu_division_des=ciiu_division_des) # Rename the var for the merge
+       df_ciiu_g_tenderer <- df_ciiu_g %>%                                        # Set the buyers ciiu df
+                             rename(tenderer_ciiu_group=ciiu_group,               # Rename the var for the merge
+                                    tenderer_ciiu_group_des=ciiu_group_des)       # Rename the var for the merge
+       df_ciiu_c_tenderer <- df_ciiu_c %>%                                        # Set the buyers ciiu df
+                             rename(tenderer_ciiu_class=ciiu_class,               # Rename the var for the merge
+                                    tenderer_ciiu_class_des=ciiu_class_des)       # Rename the var for the merge
+       # S3.2 Prepare the ocds df for the merges
+       df <- df %>% mutate(tenderer_ciiu_section=substr(tenderer_ciiu,1,1),       # Get the first ciiu string for the tenderer
+                           tenderer_ciiu_division=substr(tenderer_ciiu,1,3),      # Get the first three ciiu strings for the tenderer
+                           tenderer_ciiu_group=substr(tenderer_ciiu,1,4),         # Get the first four ciiu strings for the tenderer
+                           tenderer_ciiu_class=substr(tenderer_ciiu,1,5))         # Get the first five ciiu strings for the tenderer
+       # S3.3 Do the merges
+       fdf <- merge(df,df_ciiu_s_tenderer ,by="tenderer_ciiu_section" ,all.x=T)   # Merge to get the tenderer ciiu's descriptions
+       fdf <- merge(fdf,df_ciiu_d_tenderer,by="tenderer_ciiu_division",all.x=T)   # Merge to get the tenderer ciiu's descriptions
+       fdf <- merge(fdf,df_ciiu_g_tenderer,by="tenderer_ciiu_group"   ,all.x=T)   # Merge to get the tenderer ciiu's descriptions
+       fdf <- merge(fdf,df_ciiu_c_tenderer,by="tenderer_ciiu_class"   ,all.x=T)   # Merge to get the tenderer ciiu's descriptions
+    } # Tenderers sub-case end
+     # S4. Return the final data frame
+     return(fdf)  # Return the df
+  } # End of the true condition chunk
+  # 0. Test the user introduced the correct string
+  else{                                          # False condition (anything that is not true)
+    stop("The function only accepts type 'buyers,sellers' or 'tenderers'") # Error message
+  } # End of the false condition chunk
+}
+
+# Fn24: format_ocds_ecu = Format the ocds data (to save space) 
+format_ocds_ecu <- function(df){
+  # S0. Select key variables
+  fdf <- df %>% 
+    select(ocid,award_id,release_id,                         # Select variables
+           award_date,award_yearmonth,                       # Select variables
+           award_amount,tender_id,                           # Select variables
+           tender_title,tender_status,                       # Select variables
+           tender_description,tender_numberofcompetitors,    # Select variables
+           buyer_id,buyer_id2,                               # Select variables
+           buyer_type_id,buyer_name,buyer_ciiu,              # Select variables
+           buyer_ciiu_section,buyer_ciiu_division,           # Select variables
+           buyer_ciiu_group,buyer_ciiu_class,                # Select variables
+           buyer_econ_activity,buyer_ciiu_section_des,       # Select variables
+           buyer_ciiu_division_des,buyer_ciiu_group_des,     # Select variables
+           buyer_ciiu_class_des,procurementMethod,           # Select variables
+           procurementMethodDetails,mainProcurementCategory, # Select variables
+           supplier_id,supplier_id2,supplier_type_id,        # Select variables
+           supplier_type,supplier_name,                      # Select variables
+           supplier_ciiu,supplier_ciiu_section,              # Select variables
+           supplier_ciiu_division,supplier_ciiu_group,       # Select variables
+           supplier_ciiu_class,supplier_econ_activity,       # Select variables
+           supplier_ciiu_section_des,supplier_ciiu_division_des, # Select variables
+           supplier_ciiu_group_des,supplier_ciiu_class_des,  # Select variables
+           supplier_type_company,category,file_name,         # Select variables
+           file_published_date)                              # Select variables
+  # S1. Delete special characters
+  fdf <- fdf %>%                                             # Select the df
+         mutate(tender_description=gsub(":","",tender_description)) # Replace a special character
+  fdf$tender_description <- gsub(":", "", fdf$tender_description)   # Replace a special character
+  # S2. Return the final df
+  return(fdf)
 }

@@ -9,6 +9,7 @@ version 0.1, 2023-11-09: First share script draft
 version 1.0, 2024-03-19: Re-organize, optimize and document the shared files
 version 1.1, 2024-04-05: Share a new variable named states_contract
 version 1.2, 2024-04-15: Update the script given that SIE 12-14 data was binded
+version 1.3, 2024-04-26: Update the script since I added CIIU distinct levels
 */
 
 ***************************** SET STATA ****************************************

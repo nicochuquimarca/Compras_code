@@ -3,8 +3,8 @@
 # Objective    : Clean the transactions between the Ecuadorian government and private companies 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2024-03-18
-# Last date mod: 2024-04-22
-# Pending job:  Format the GEN proccesses in the 2012-2014 time span,
+# Last date mod: 2024-04-25
+# Pending job:  Format the GEN processes in the 2012-2014 time span, and append that data
 
 # S0: Preamble ----
   # S0.1: Package setup
@@ -64,9 +64,10 @@
   sri_reg_supps <- sri_supp_tend_clean(sri_reg,type="suppliers") # SRI registry for the suppliers
   setwd(global_wd) # Return to the previous wd
   # S3.2 Prepare the public procurement data, do the left join and format
-  sie_fin <- format_kapak_sie_12_14_01(sie_fin)               # Format the data
-  sie_fin <- merge(sie_fin,sri_reg,by="buyer_id2",all.x=T)    # Add ciiu to buyers
+  sie_fin <- format_kapak_sie_12_14_01(sie_fin)                     # Format the data
+  sie_fin <- merge(sie_fin,sri_reg,by="buyer_id2",all.x=T)          # Add ciiu to buyers
   sie_fin <- merge(sie_fin,sri_reg_supps,by="supplier_id2",all.x=T) # Add ciiu to suppliers
+  sie_fin <- ciiu_levels(df=sie_fin,type="buyers,suppliers")        # Adds all the ciiu levels
   sie_fin  <- format_kapak_sie_12_14_02(sie_fin)
 # End of S3 ----
 
@@ -121,7 +122,7 @@ write.xlsx(test,file="C:/Users/nicoc/Downloads/test.xlsx",rownames=F )
   # SIE 12-14
   outpth <- "C:/Users/nicoc/Dropbox/IDB/ComprasAbierta-Ecuador/data/final/sie_1214"
   save(sie_fin, file = paste0(outpth,".Rdata"))
-  # GEN 12-14
+# GEN 12-14
   
 # End of S5 -----
   

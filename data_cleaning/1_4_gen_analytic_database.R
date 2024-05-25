@@ -57,9 +57,10 @@ sri_reg_tends <- sri_supp_tend_clean(sri_reg,type="tenderers") # SRI registry fo
 setwd(global_wd)                                               # Set back the previous working directory
 sri_reg_tends <- sri_reg_tends %>% select(-c(tenderer_name2))  # Change the names to match the tenderers
 ocds_ecu_new <- ocds_ecu_format(df=ocds_ecu_new,sri_df=sri_reg_tends) # Format the variables
-# End of S4 ---
+#ocds_ecu_new <- ciiu_levels(df=ocds_ecu_new,type="tenderers")  # Adds all the ciiu levels
+# End of S4 ----
 
-# S5: Save the final data frame
+# S5: Save the final data frame ----
 save(ocds_ecu_new, file = "./data/final/ocds_ecu_final.Rdata") # R format
-write_dta(ocds_ecu_new,"./data/final/ocds_ecu_final.dta")   # Stata format
+write_dta(ocds_ecu_new,"./data/final/ocds_ecu_final.dta")      # Stata format
 # End of S5, end of file ----
