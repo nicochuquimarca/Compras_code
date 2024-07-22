@@ -35,15 +35,8 @@ starttime <- Sys.time() # Check perfomance
   ocds_ecu <- foreach(f=files,.packages = c("tidyverse","readxl"),.combine = "rbind") %dopar% {
               a <- clean_file(f,wd)
   }
-  # S1.2 SRI registry
-  setwd(srir_ddir)          # Temporary wd change
-  files <- list.files(".")  # List all the files (fn input)
-  wd    <- getwd()          # Data main folder as wd (fn input)
-  sri_reg <- foreach(f=files,.packages = c("tidyverse","readxl"),.combine = "rbind") %dopar% {
-    a <- clean_sri_file(f,wd)
-  }
-  # S1.2.1 SRI registry in parallel computing
-  sri_reg_parallel <- clean_sri_file_parallel(working_directory=srir_ddir)
+  # S1.2 SRI registry (parallel computing)
+  sri_reg <- clean_sri_file_parallel(working_directory=srir_ddir)
   sri_reg_supps <- sri_supp_tend_clean(sri_reg,type="suppliers") # SRI registry for the suppliers
   # S1.3 Merge OCDS and SRI data for the buyers and suppliers
   ocds_ecu <- merge(ocds_ecu,sri_reg,      by="buyer_id2",all.x=T)    # Adds ciiu to buyers
