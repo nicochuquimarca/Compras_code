@@ -7,6 +7,7 @@ Author: Nicolás Chuquimarca, under the guidance of Wladimir Zanoni
 version 0.1, 2024-03-08: Document the RUC cleaning procedure
 version 0.2, 2024-03-09: Export the tables, and export the clean dta file
 version 1.0, 2024-03-19: Export the final dta
+version 1.1, 2024-06-12: Export the final dta to a shared folder
 */
 
 ***************************** SET STATA ****************************************
@@ -21,6 +22,7 @@ cd "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\final"
 global datain  "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\raw\sercop_proveedores"
 global dataout "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\final"
 global tabtexout "C:\Users\nicoc\Dropbox\Apps\Overleaf\ShocksPetroleros\tables"
+global data_share_out "C:\Users\nicoc\Dropbox\IDB\ShocksPetroleros\data"
 }
 di "End of SET STATA section"
 
@@ -172,5 +174,6 @@ di "End of DATA section!"
 	keep if rucl     == 13 				 // Keep only firms with the proper ruc length 
 	* Export the data
 	save "$dataout\suppliers_clean.dta", replace // final dta file in non-shared folder
+	save "$data_share_out\suppliers_clean.dta", replace // dta file in shared folder
 }
 di "End of TRIM AND EXPORT THE DATA section, end of file"

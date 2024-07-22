@@ -3,7 +3,7 @@
 # Objective    : Clean the transactions between the Ecuadorian government and private companies 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2023-09-04
-# Last date mod: 2024-04-25
+# Last date mod: 2024-07-22
 
 # S0: Preamble ----
   # S0.1: Package setup
@@ -22,6 +22,8 @@
   # Working directory and source code
   setwd(global_wd)
   source(scod_path)
+  clusterExport(cl = my.cluster, varlist = c("scod_path")) # Export source code to the cluster
+  clusterEvalQ(cl = my.cluster, expr = {source(scod_path)}) # Source code in parallel computing 
 # S0. end ----
 
 # S1: Clean all files (OCDS (SERCOP) and SRI registry) ----
@@ -40,6 +42,8 @@ starttime <- Sys.time() # Check perfomance
   sri_reg <- foreach(f=files,.packages = c("tidyverse","readxl"),.combine = "rbind") %dopar% {
     a <- clean_sri_file(f,wd)
   }
+  # S1.2.1 SRI registry in parallel computing
+  sri_reg_parallel <- clean_sri_file_parallel(working_directory=srir_ddir)
   sri_reg_supps <- sri_supp_tend_clean(sri_reg,type="suppliers") # SRI registry for the suppliers
   # S1.3 Merge OCDS and SRI data for the buyers and suppliers
   ocds_ecu <- merge(ocds_ecu,sri_reg,      by="buyer_id2",all.x=T)    # Adds ciiu to buyers

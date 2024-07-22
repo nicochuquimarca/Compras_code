@@ -21,6 +21,7 @@
 # version17: 2024-04-25 Input the distinct level of the ciiu codes for further analysis
 # version18: 2024-04-26 Insert formant and cleaning functions for ocds data
 # version19: 2024-05-24 Add the tenderers information for the SIE 12-14
+# version20: 2024-07-22 Try to run the parallel processing from the source code
 
 # Function List
 # Fn1:  clean_file = Cleans a given df from the Open Purchase Portal in xlsx format
@@ -48,6 +49,7 @@
 # Fn23: ciiu_levels = Add the distinct ciiu levels classes and classifications
 # Fn24: format_ocds_ecu = Format the ocds data (to save space)
 # Fn25: sie_get_all_tenders_tenderers  = Prepare the tenderers of the SIE processes in the 12-14 time span
+# Fn26: clean_sri_file_parallel = Clean SRI registry data files in parallel computing process
 
 # Fn1: clean_file = Cleans a given dataset from the Open Purchase Portal in xlsx format
 clean_file <- function(file_name,wd){
@@ -1114,3 +1116,18 @@ sie_get_all_tenders_tenderers <- function(fpath){
   # 5. Return the final dataset 
   return(tdf) 
 }
+
+# Fn26: clean_sri_file_parallel = Clean SRI registry data files in parallel computing process
+clean_sri_file_parallel <- function(working_directory){
+  # 1. Set the wd to the user input and call the files in the wd
+  setwd(working_directory)  # Temporary wd change
+  files <- list.files(".")  # List all the files (fn input)
+  wd    <- getwd()          # Data main folder as wd (fn input)
+  # 2. Clean the files in parallel
+  sri_reg <- foreach(f=files,.packages = c("tidyverse","readxl"),.combine = "rbind") %dopar% {
+    a <- clean_sri_file(f,wd)
+  }
+  # 3. Return the final data frame
+  return(sri_reg)
+  }
+# End of file
