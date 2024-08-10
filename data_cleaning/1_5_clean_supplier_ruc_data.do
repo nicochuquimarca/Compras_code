@@ -22,7 +22,7 @@ cd "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\final"
 global datain  "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\raw\sercop_proveedores"
 global dataout "C:\Users\nicoc\Dropbox\IDB\ComprasAbierta-Ecuador\data\final"
 global tabtexout "C:\Users\nicoc\Dropbox\Apps\Overleaf\ShocksPetroleros\tables"
-global data_share_out "C:\Users\nicoc\Dropbox\IDB\ShocksPetroleros\data"
+global data_share_out "C:\Users\nicoc\Dropbox\IDB\ShocksPetroleros\data\raw"
 }
 di "End of SET STATA section"
 
@@ -161,7 +161,6 @@ di "End of SET STATA section"
 	di "End of Table 5"
 }
 di "End of DATA section!"	   
-
 
 ******************* TRIM AND EXPORT THE DATA ***********************************
 {
