@@ -3,7 +3,7 @@
 # Objective    : Clean the transactions between the Ecuadorian government and private companies 
 # Author       : Nicolás Chuquimarca, USFQ
 # Date created : 2024-03-18
-# Last date mod: 2024-04-25
+# Last date mod: 2024-09-20
 # Pending job:  Format the GEN processes in the 2012-2014 time span, and append that data
 
 # S0: Preamble ----
@@ -68,22 +68,26 @@
   sie_fin <- merge(sie_fin,sri_reg,by="buyer_id2",all.x=T)          # Add ciiu to buyers
   sie_fin <- merge(sie_fin,sri_reg_supps,by="supplier_id2",all.x=T) # Add ciiu to suppliers
   sie_fin <- ciiu_levels(df=sie_fin,type="buyers,suppliers")        # Adds all the ciiu levels
-  sie_fin  <- format_kapak_sie_12_14_02(sie_fin)
+  sie_fin  <- format_kapak_sie_12_14_02(sie_fin)                    # Format the data
 # End of S3 ----
 
 # S4: Clean GEN 2012-2014 data ----
   # S4.1 Open the two GEN files and do a row-bind
-  file_path    <- "./data/raw/Kapak/03_adjudicaciones de procesos pub finalizados.csv"  # Publicacion file path
+  file_path    <- "./data/raw/Kapak/03_adjudicaciones de procesos pub finalizados.csv"  # Publication file path
   adj_pub_fin  <- read.csv(file_path,header = T)  # Open publicacion the file
-  file_path    <- "./data/raw/Kapak/04_adjudicaciones de procesos emps finalizados.csv" # Empresas publicas, mercantiles y subsidiarias
+  file_path    <- "./data/raw/Kapak/04_adjudicaciones de procesos emps finalizados.csv" # Empresas públicas, mercantiles y subsidiarias
   adj_emps_fin <- read.csv(file_path,header = T)  # Open Empresas Públicas, Mercantiles y Subsidiarias
   adj_gen_fin  <- rbind(adj_pub_fin,adj_emps_fin) # Merge in a single GEN file
   rm(adj_pub_fin,adj_emps_fin) # Remove non-used dfs
   # S4.2 Get all the RUC IDs for the buyers
   adj_gen_fin <- merge(adj_gen_fin,ruc_name_u,by="entidad",all.x=T) # Insert the buyer id
-  rm(my.cluster,ocds_ecu,ruc_name_u)                                # Remove non-useful objects
+  #rm(my.cluster,ocds_ecu,ruc_name_u)                                # Remove non-useful objects
   # S4.3 Prepare the public procurement data, do the left join and format
   adj_gen_test <- format_kapak_gen_12_14_01(adj_gen_fin)
+  
+  
+  
+  
 # End of S4 ----
 
 
@@ -92,20 +96,26 @@
 
   
 # Complete this later, now deal with the homologation  
-# Check the number of other processes
-test <- adj_gen_test %>% mutate(ruc_largo=nchar(ruc_del_adjudicatario))
-table(test$ruc_largo)
-  
+# 10 --> Jorge Drexler
+test01 <- adj_gen_test %>% mutate(ruc_largo=nchar(ruc_del_adjudicatario),
+                                  ruc_nn=grepl("\\D",ruc_del_adjudicatario)) %>% 
+    filter(ruc_nn==T) %>% 
+    select(ruc_del_adjudicatario,nombre_del_adjudicatario,ruc_nn) %>% 
+    unique() %>%
+    mutate(ruc_corr=paste0(ruc_del_adjudicatario,"001")) %>%
+    select(ruc_del_adjudicatario,nombre_del_adjudicatario) %>%
+    mutate(ruc_largo=nchar(ruc_del_adjudicatario))
+
 # Correct the wrongly imputed firms ids
 test <- adj_gen_test %>% mutate(ruc_largo=nchar(ruc_del_adjudicatario),
                                 ruc_nn=grepl("\\D",ruc_del_adjudicatario)) %>% 
-        filter(ruc_largo==15) %>% filter(ruc_nn==T) %>% 
+        filter(ruc_largo==4) %>% filter(ruc_nn==T) %>% 
         select(ruc_del_adjudicatario,nombre_del_adjudicatario,ruc_nn) %>% 
         unique() %>%
         mutate(ruc_corr=paste0(ruc_del_adjudicatario,"001")) %>%
-        select(ruc_del_adjudicatario,nombre_del_adjudicatario)
-
-
+        select(ruc_del_adjudicatario,nombre_del_adjudicatario) %>%
+        mutate(ruc_largo=nchar(ruc_del_adjudicatario))
+table(test01$ruc_largo)
 write.xlsx(test,file="C:/Users/nicoc/Downloads/test.xlsx",rownames=F )  
 
   

@@ -31,22 +31,22 @@ rm(ocds_ecu,packs,global_wd) # remove objects that will not be used
 s1fpths  <-"data/final/s1_tenderers_temp_files"  # sub folder path
 s2fpths  <-"data/final/s2_tenderers_temp_files"  # sub folder path
 s3fpths  <-"data/final/s3_tenderers_temp_files"  # sub folder path
-s3_ocids   <- three_stages_mined_ocids(complex_tenders,s1fpths,s2fpths,s3fpths)
+s3_ocids <- three_stages_mined_ocids(complex_tenders,s1fpths,s2fpths,s3fpths)
 # End of S2 ----
 
 # S3: Mine the tenderers left-overs ---- The data mining is over, however this is the script that makes this possible
 ocids_container <- list()                             # Ocids container
-vsize <- 50                                          # List element size
+vsize <- 50                                           # List element size
 ocids_container <- prepare_tender_api(s3_ocids,       # Get the ocids in lists
                                      ocids_container, # List name
                                      vec_size=vsize)  # Element size 
 out_container <- list()                               # Output List
-maxiter <- round(nrow(s3_ocids)/vsize,0)+1              # Maximum number of iterations
+maxiter <- round(nrow(s3_ocids)/vsize,0)+1            # Maximum number of iterations
 first_batch_today <- 1                                # User param to run the loop
 current_batch     <- 1                                # User param to run the loop
 # Get tenderers data from the API
 for (i in current_batch:maxiter){                     # Start the loop
-Sys.sleep(5)                                         # Computer sleep for 15 seconds
+Sys.sleep(5)                                          # Computer sleep for 15 seconds
 ocids_v <- ocids_container[[i]]                       # Call the list element
 for_mess <- cat("Currently running the container ", i, " element \n")
 complex_tenders_complete <- foreach(ocid=ocids_v,     # Set packages to each core
